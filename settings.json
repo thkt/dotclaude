@@ -74,7 +74,7 @@
       "Read(~/.ssh/id_ed25519)",
       "Read(**/*token*.db)",
       "Read(**/.token*)",
-      "Read(**/*_token*)",
+      "Read(**/*_token.json)",
       "Read(**/token.json)",
       "Read(**/*.key)",
       "Read(**/*.pem)",
@@ -83,7 +83,7 @@
       "Read(~/.kube/**)",
       "Read(~/.zshenv)",
       "Read(**/*credentials*)",
-      "Read(**/*secret*)",
+      "Read(~/.bb/auth-secret)",
       "Read(**/secrets/**)",
       "Edit(.env*)",
       "Edit(**/.env)",
@@ -200,12 +200,14 @@
         "api.github.com",
         "raw.githubusercontent.com",
         "github.com",
-        "code.claude.com"
+        "code.claude.com",
+        "index.crates.io",
+        "static.crates.io"
       ],
       "allowLocalBinding": true
     },
     "filesystem": {
-      "allowWrite": ["~/.Trash", "~/.claude/.git"]
+      "allowWrite": ["~/.Trash", "~/.claude/.git", "~/.cargo/registry", "~/.cargo/git"]
     },
     "enableWeakerNetworkIsolation": true,
     "excludedCommands": ["afplay", "scout"]
