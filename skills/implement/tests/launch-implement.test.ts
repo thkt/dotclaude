@@ -6,7 +6,6 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   SCRIPT,
-  DONE_GATE,
   ISSUE,
   FEATURE_TITLE,
   ISSUE_REPLY,
@@ -145,7 +144,7 @@ test("implement prints its JSON line whole through a pipe when the child's resul
   const piped = spawnSync("/bin/sh", ["-c", '"$0" implement --worktree "$1" | cat', SCRIPT, worktreeOf(f)], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
-    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath, DONE_GATE }),
+    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath }),
   });
   assert.equal(piped.status, 0, piped.stderr);
   assert.equal(outputOf(piped).result, long);

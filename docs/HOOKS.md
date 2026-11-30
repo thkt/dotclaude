@@ -1,6 +1,6 @@
 # Hooks Design
 
-Hook system design intent and mechanism. `settings.json` is the source of truth for actual registration; this document explains structure and intent. `settings.json` registers two hooks. They are `lifecycle/done_gate.ts stop` on Stop and `pre-bash/publish_gate.ts` on PreToolUse(Bash). The other tables in this document record the wiring each script last carried (DR-0123). The statusLine registration remains.
+Hook system design intent and mechanism. `settings.json` is the source of truth for actual registration; this document explains structure and intent. `settings.json` registers no hook. The tables in this document record the wiring each script last carried (DR-0123). The statusLine registration remains.
 
 ## Execution Layers
 
@@ -83,7 +83,6 @@ A shell hook sits in the directory named after the event that fires it, so `sett
 | -------------------------- | ---------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | package_manager_rewrite.ts | PreToolUse(Bash) | fail-closed  | Convert package manager commands to the ni family. A manager's own flags, and bun's built-in test runner, pass through unchanged |
 | body_proofread.ts          | PreToolUse(Bash) | fail-closed  | Proofread a gh issue/pr create body and a commit message, with a structure check on the filing (advisory)                        |
-| publish_gate.ts | PreToolUse(Bash) | fail-open | In a working tree where `done_gate.ts on` has run, find `git push`, `gh pr create` and `gh pr ready`, and judge whether a record shows `check` passed on the current tree. In mode `record`, record the verdict and allow the command. In mode `enforce`, deny the command while no such record exists. In a working tree whose gate directory holds `launch.json` (a worktree that `launch.ts prepare` set up), judge `git push` and `gh pr create` as a direct publish and add `direct: true` to the record line. In mode `enforce`, deny them even after `check` passed, and tell the session in the reason to call `launch.ts publish --worktree <working tree root>`. The judgment of `gh pr ready` does not depend on `launch.json`. When the text of the line does not determine the working tree, record an `unresolved: true` line at the gate of the payload `cwd`. Deny the command when that gate is in mode `enforce`, and allow it in mode `record`. When `commands` of `command_scan.ts` throws and the command contains `push` or `gh`, record an `error: true` line and deny the command if the gate of `cwd` is in mode `enforce`. Otherwise, write one line to stderr and allow the command |
 
 ### edit/
 
@@ -109,7 +108,6 @@ A shell hook sits in the directory named after the event that fires it, so `sett
 | statusline.sh    | statusLine        | fail-open    | Status line display, and a TTL sweep of its own per-session state   |
 | recall_index.ts  | SessionStart      | fail-open    | Background update of the recall cross-session index. Not wired into SessionStart for now |
 | failure-alert.sh | Stop, StopFailure | fail-open    | Sound a turn that ended badly. Silent on end_turn and in a subagent |
-| done_gate.ts | Stop | fail-open | In a working tree where `done_gate.ts on` has run, judge whether a record shows `check` passed on the current tree. In mode `record`, record the verdict and allow the stop. In mode `enforce`, block the stop while no such record exists. `done_gate.ts check` marks untracked files as intent-to-add with `git add -N` before it runs `check` |
 
 ### integrations/
 

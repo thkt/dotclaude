@@ -47,8 +47,7 @@
       "Bash(sae status *)",
       "Bash(scout *)",
       "Bash(ugrep *)",
-      "Bash(xr *)",
-      "Bash(~/.claude/hooks/lifecycle/done_gate.ts *)"
+      "Bash(xr *)"
     ],
     "deny": [
       "Bash(git stash clear *)",
@@ -118,31 +117,6 @@
       "Edit(//**/.claude/agent-memory-local/**)"
     ],
     "defaultMode": "auto"
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/pre-bash/publish_gate.ts",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/lifecycle/done_gate.ts stop",
-            "timeout": 60
-          }
-        ]
-      }
-    ]
   },
   "statusLine": {
     "type": "command",

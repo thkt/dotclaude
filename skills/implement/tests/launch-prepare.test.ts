@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import {
   ISSUE,
@@ -24,14 +24,14 @@ import {
   assertStopped,
   worktreeOf,
   launchRecord,
-  gateStatus,
+  launchPathOf,
 } from "./_launch-fixture.ts";
 
 function prepareWithHost(f: Fixture, host: string): SpawnSyncReturns<string> {
   return run(f, ["prepare", "--repo", f.repo, "--issue", String(ISSUE)], { GH_HOST: host });
 }
 
-test("prepare creates the branch and a worktree at origin's base commit, turns the gate on, and records launch.json", () => {
+test("prepare creates the branch and a worktree at origin's base commit, and records launch.json without config.json", () => {
   const f = fixture();
   const result = prepare(f);
   assert.equal(result.status, 0, result.stderr);
@@ -45,13 +45,11 @@ test("prepare creates the branch and a worktree at origin's base commit, turns t
     branch: `feat/${ISSUE}-publish-gate-ts`,
     worktree,
     base,
-    gate_mode: "record",
   });
   assert.equal(git(worktree, "rev-parse", "HEAD"), base);
   assert.equal(git(worktree, "branch", "--show-current"), `feat/${ISSUE}-publish-gate-ts`);
-  const status = gateStatus(worktree);
-  assert.equal(status.status, 1, "the gate is on and no check is recorded yet");
-  assert.match(status.stdout, /No check result is recorded/);
+  assert.ok(existsSync(launchPathOf(f)), "launch.json is in the record directory");
+  assert.ok(!existsSync(join(dirname(launchPathOf(f)), "config.json")), "config.json is not in the record directory");
   assert.deepEqual(launchRecord(worktree), {
     issue: ISSUE,
     repository: "owner/repo",
@@ -460,14 +458,6 @@ test("prepare stops with setup-failed for a failing shell or argv setup, and lea
     assert.equal(git(f.repo, "branch", "--list", `feat/${ISSUE}-publish-gate-ts`).replace(/^[*+ ]+/, ""), `feat/${ISSUE}-publish-gate-ts`);
     assert.ok(String(out.detail).includes(worktree), "the detail names where the worktree is left");
   }
-});
-
-test("prepare stops with gate-failed when done_gate.ts on fails, and leaves the worktree and branch", () => {
-  const f = fixture({ ...CONFIG, setup: "printf '{' > .dotagents.json" });
-  const out = assertStopped(prepare(f), "gate-failed");
-  assert.ok(existsSync(worktreeOf(f)));
-  assert.ok(String(out.detail).includes(worktreeOf(f)));
-  assert.notEqual(git(f.repo, "branch", "--list", `feat/${ISSUE}-publish-gate-ts`), "");
 });
 
 test("prepare records issue_digest as the sha256 of the title, body, and state that gh returned", () => {

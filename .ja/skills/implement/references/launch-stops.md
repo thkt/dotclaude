@@ -33,7 +33,7 @@
 | `issue-not-open` `issue-untyped` | Issue の state か題が、決まりに合わない。Issue を開き直すか、題を直すかは、人が決める。`/scoping` へ戻す |
 | `no-description` | Issue の題から branch の名前を作れない。小文字の英語の 2 語から 4 語を `-` でつなぎ、`--description` に渡して、`prepare` を呼び直す |
 | `branch-exists` `worktree-exists` | 前の起動の branch か worktree が残っている。対象 repo の `.claude/worktrees/implement-<Issue の番号>` があり、`run` が `not-prepared` を返さない場合に限り、`run` で続きを進める。他の場合は、消すかどうかを人が決める |
-| `worktree-failed` `setup-failed` `gate-failed` | 実行の環境の問題である。`detail` を人に示す。`setup-failed` と `gate-failed` の後は、worktree と branch が残る。`run` は呼ばない。消して `prepare` を呼び直すかを、人が決める |
+| `worktree-failed` `setup-failed` | 実行の環境の問題である。`detail` を人に示す。`setup-failed` の後は、worktree と branch が残る。`run` は呼ばない。消して `prepare` を呼び直すかを、人が決める |
 
 ## 実装とレビュー
 
