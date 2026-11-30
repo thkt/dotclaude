@@ -18,21 +18,6 @@ const DESCRIPTION = /^[a-z0-9]+(-[a-z0-9]+){1,3}$/;
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
-const USAGE =
-  "usage: launch.ts prepare --repo <abs path> --issue <number> [--description <words>]\n" +
-  "       launch.ts implement --worktree <abs path> [--model <name>] [--effort <level>] [--fresh]\n" +
-  "       launch.ts review --worktree <abs path> [--model <name>] [--effort <level>]\n" +
-  "       launch.ts repair --worktree <abs path> [--model <name>] [--effort <level>]\n" +
-  "       launch.ts agree --worktree <abs path>\n" +
-  "       launch.ts reread --worktree <abs path> [--model <name>] [--effort <level>]\n" +
-  "       launch.ts continue --worktree <abs path> [--model <name>] [--effort <level>]\n" +
-  "       launch.ts run --worktree <abs path> [--model <name>] [--effort <level>]\n" +
-  "       launch.ts publishable --worktree <abs path>\n" +
-  "       launch.ts published --worktree <abs path>\n" +
-  "       launch.ts body --worktree <abs path>\n" +
-  "       launch.ts capture --worktree <abs path>\n" +
-  "       launch.ts publish --worktree <abs path>\n";
-
 type Flags = Record<string, string>;
 
 const readFlags = (argv: string[], allowed: readonly string[], switches: readonly string[] = []): Flags | null => {
@@ -210,35 +195,50 @@ const prepare = (argv: string[]): Result | null => {
   return { action: "prepare", ok: true, issue, branch, worktree, base };
 };
 
-const CHILD_FLAGS = ["--worktree", "--model", "--effort"];
+const WORKTREE_FLAGS = ["--worktree"];
+const CHILD_FLAGS = [...WORKTREE_FLAGS, "--model", "--effort"];
+const FLAG_USAGE: Record<string, string> = {
+  "--worktree": "--worktree <abs path>",
+  "--model": "[--model <name>]",
+  "--effort": "[--effort <level>]",
+  "--fresh": "[--fresh]",
+};
 
-const worktreeCall = (argv: string[], allowed: readonly string[], switches: readonly string[] = []): WorktreeCall | null => {
-  const flags = readFlags(argv, allowed, switches);
+interface HeldAction {
+  flags: readonly string[];
+  switches?: readonly string[];
+  act: (call: WorktreeCall) => Result | Promise<Result>;
+  end?: (() => void)[];
+}
+
+const HELD_ACTIONS: Record<string, HeldAction> = {
+  implement: { flags: CHILD_FLAGS, switches: ["--fresh"], act: implement, end: [endAll] },
+  review: { flags: CHILD_FLAGS, act: review, end: [endAll] },
+  repair: { flags: CHILD_FLAGS, act: repair, end: [endAll] },
+  agree: { flags: WORKTREE_FLAGS, act: agree },
+  reread: { flags: CHILD_FLAGS, act: reread, end: [endAll] },
+  continue: { flags: CHILD_FLAGS, act: continueWork, end: [endAll] },
+  run: { flags: CHILD_FLAGS, act: runRounds, end: [endAll, endCapture] },
+  publishable: { flags: WORKTREE_FLAGS, act: publishable },
+  published: { flags: WORKTREE_FLAGS, act: published },
+  body: { flags: WORKTREE_FLAGS, act: body },
+  capture: { flags: WORKTREE_FLAGS, act: capture, end: [endCapture] },
+  publish: { flags: WORKTREE_FLAGS, act: publish },
+};
+
+const USAGE = "usage: launch.ts prepare --repo <abs path> --issue <number> [--description <words>]\n" +
+  Object.entries(HELD_ACTIONS).map(([name, { flags, switches = [] }]) => {
+    const options = [...flags, ...switches].map((flag) => FLAG_USAGE[flag]).join(" ");
+    return `       launch.ts ${name} ${options}\n`;
+  }).join("");
+
+const worktreeCall = (argv: string[], spec: HeldAction): WorktreeCall | null => {
+  const flags = readFlags(argv, spec.flags, spec.switches);
   const worktree = flags?.["--worktree"];
   if (!flags || !worktree || !isAbsolute(worktree)) return null;
   const effort = flags["--effort"];
   if (effort !== undefined && !EFFORTS.includes(effort)) return null;
   return { worktree, model: flags["--model"] ?? "opus", effort, fresh: Object.hasOwn(flags, "--fresh") };
-};
-
-interface HeldAction {
-  parse: (argv: string[]) => WorktreeCall | null;
-  act: (call: WorktreeCall) => Result | Promise<Result>;
-}
-
-const HELD_ACTIONS: Record<string, HeldAction> = {
-  implement: { parse: (argv) => worktreeCall(argv, CHILD_FLAGS, ["--fresh"]), act: implement },
-  review: { parse: (argv) => worktreeCall(argv, CHILD_FLAGS), act: review },
-  repair: { parse: (argv) => worktreeCall(argv, CHILD_FLAGS), act: repair },
-  agree: { parse: (argv) => worktreeCall(argv, ["--worktree"]), act: agree },
-  reread: { parse: (argv) => worktreeCall(argv, CHILD_FLAGS), act: reread },
-  continue: { parse: (argv) => worktreeCall(argv, CHILD_FLAGS), act: continueWork },
-  run: { parse: (argv) => worktreeCall(argv, CHILD_FLAGS), act: runRounds },
-  publishable: { parse: (argv) => worktreeCall(argv, ["--worktree"]), act: publishable },
-  published: { parse: (argv) => worktreeCall(argv, ["--worktree"]), act: published },
-  body: { parse: (argv) => worktreeCall(argv, ["--worktree"]), act: body },
-  capture: { parse: (argv) => worktreeCall(argv, ["--worktree"]), act: capture },
-  publish: { parse: (argv) => worktreeCall(argv, ["--worktree"]), act: publish },
 };
 
 const gateDirOf = (worktree: string): string | null => {
@@ -254,38 +254,27 @@ const holderStopped = (action: string, worktree: string, { reason, detail, holde
 const actOn = async (action: string, argv: string[]): Promise<Result | null> => {
   if (action === "prepare") return prepare(argv);
   if (!Object.hasOwn(HELD_ACTIONS, action)) return null;
-  const { parse, act } = HELD_ACTIONS[action];
-  const call = parse(argv);
+  const spec = HELD_ACTIONS[action];
+  const call = worktreeCall(argv, spec);
   if (call === null) return null;
   const gateDir = gateDirOf(call.worktree);
-  if (gateDir === null) return act(call);
+  if (gateDir === null) return spec.act(call);
   const held = hold(gateDir, action, call.worktree);
   if ("reason" in held) return holderStopped(action, call.worktree, held);
   setHolding(held);
-  const result = await act(call);
+  const result = await spec.act(call);
   held.release();
   return result;
 };
 
-const ENDS_ON_SIGNAL: Record<string, (() => void)[]> = {
-  implement: [endAll],
-  reread: [endAll],
-  review: [endAll],
-  repair: [endAll],
-  continue: [endAll],
-  run: [endAll, endCapture],
-  capture: [endCapture],
-};
-
-const endAndExit = (ends: (() => void)[]) => () => {
-  for (const end of ends) end();
-  process.exit(143);
-};
-
 export async function launch(argv: string[]): Promise<number> {
   const [action, ...rest] = argv;
-  if (Object.hasOwn(ENDS_ON_SIGNAL, action ?? "")) {
-    const handler = endAndExit(ENDS_ON_SIGNAL[action ?? ""]);
+  const ends = Object.hasOwn(HELD_ACTIONS, action) ? HELD_ACTIONS[action].end : undefined;
+  if (ends) {
+    const handler = () => {
+      for (const end of ends) end();
+      process.exit(143);
+    };
     for (const name of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(name, handler);
   }
   const result = await actOn(action ?? "", rest);

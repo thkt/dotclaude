@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 export function readStdin(): string {
   try {
@@ -70,4 +70,14 @@ export function editedFile(text: string): string | null {
   }
   const path = field(payload.tool_input, "file_path");
   return typeof path === "string" && path ? path : null;
+}
+
+export function editedMarkdownFile(text: string): string | null {
+  const path = editedFile(text);
+  if (path === null || !path.endsWith(".md")) return null;
+  try {
+    return statSync(path).isFile() ? path : null;
+  } catch {
+    return null;
+  }
 }

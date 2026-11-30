@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import { endGroup } from "./claude-child.ts";
-import { agreedIssueOf, baseConfigOf, commitOntoOf, finishedSessionOf, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, notImplemented, notPrepared, objectOf, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, baseConfigOf, commitOntoOf, implementedAt, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, objectOf, outputOf, parseObject, type Prepared, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { commitMessageOf } from "./prompts.ts";
 
 interface CaptureState {
@@ -258,13 +258,11 @@ const settleShot = async (shot: Shot, { worktree, root, launchPath, launch, stor
 };
 
 export const capture = async ({ worktree }: WorktreeCall): Promise<Result> => {
-  const stop = (reason: string, detail: string, extra: Record<string, unknown> = {}) =>
-    stopped("capture", reason, detail, extra);
+  const stop = stopped.bind(null, "capture");
 
-  const prepared = preparedAt(worktree);
-  if (prepared === null) return stop("not-prepared", notPrepared(worktree));
+  const prepared = implementedAt(worktree);
+  if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
   const { gate, launchPath, stored, launch } = prepared;
-  if (finishedSessionOf(stored) === null) return stop("not-implemented", notImplemented(worktree, stored));
   const notDone = notDoneOf(worktree, stored, launch);
   if (notDone !== null) return stop(notDone.reason, notDone.detail);
   const config = captureConfigOf(worktree, launch.base);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { TYPE_BY_PREFIX } from "../scripts/launch.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const skill = readFileSync(join(root, "skills", "implement", "SKILL.md"), "utf8");
@@ -75,7 +76,7 @@ test("scoping confirms a bug's root cause in the code before agreeing on a fix, 
   }
 });
 
-test("scoping's Phase 2 points at the earlier-report search and the verification rules, and both files exist, on both sides", () => {
+test("both Phase 2 guides name the runtime search script and their verification rules", () => {
   const sweepTrigger = {
     skills: /fixes existing code returning a result different from what is required, once you confirm the root cause/,
     ".ja": /既存のコードが要求と違う結果を返すことを直す要求で根本原因を確かめたとき/,
@@ -84,6 +85,7 @@ test("scoping's Phase 2 points at the earlier-report search and the verification
     skills: ["## Cross-method verification", "## Primary-source verification", "## Reading a zero-result", "## Same-origin sweep"],
     ".ja": ["## Cross-method 検証", "## 一次ソース検証", "## 0 件の解釈", "## Same-origin sweep"],
   };
+  assert.ok(existsSync(join(root, "skills/scoping/scripts/find-prior-research.ts")));
   for (const [side, prefix] of [["skills", []], [".ja", [".ja"]]]) {
     const skillDir = join(root, ...prefix, "skills", "scoping");
     const doc = readFileSync(join(skillDir, "SKILL.md"), "utf8");
@@ -91,7 +93,6 @@ test("scoping's Phase 2 points at the earlier-report search and the verification
     assert.ok(phase2, `${side}: scoping lost Phase 2`);
     for (const ref of ["/scripts/find-prior-research.ts", "/references/verification.md"]) {
       assert.ok(phase2.includes(`\${CLAUDE_SKILL_DIR}${ref}`), `${side}: Phase 2 does not name ${ref}`);
-      assert.ok(existsSync(join(skillDir, ref)), `${side}: ${ref} resolves to no file`);
     }
     const sweepStep = phase2.split("\n").find((line) => /^\d+\. /.test(line) && line.includes("/references/verification.md` § Same-origin sweep"));
     assert.ok(sweepStep, `${side}: no Phase 2 step sends work to § Same-origin sweep`);
@@ -120,18 +121,12 @@ test("scoping keeps its SKILL.md body and sufficiency.md within 100 lines, on bo
 });
 
 test("the type prefixes scoping puts on a title are the keys launch.ts maps to a branch type, on both sides", () => {
-  const keysIn = (path) => {
-    const body = /const TYPE_BY_PREFIX(?:: [^=]+)? = \{([^}]*)\};/.exec(readFileSync(join(root, ...path), "utf8"))?.[1];
-    assert.ok(body, `${path.join("/")} lost TYPE_BY_PREFIX`);
-    return [...body.matchAll(/(\w+):/g)].map((m) => m[1]).sort();
-  };
   const prefixesIn = (path) => {
     const text = readFileSync(join(root, ...path), "utf8");
     return [...text.matchAll(/^\| `\[(\w+)\]` +\|/gm)].map((m) => m[1].toLowerCase()).sort();
   };
-  const keys = keysIn(["skills", "implement", "scripts", "launch.ts"]);
-  assert.ok(keys.length > 0, "no key extracted from TYPE_BY_PREFIX");
-  assert.deepEqual(keysIn([".ja", "skills", "implement", "scripts", "launch.ts"]), keys, ".ja/skills/implement/scripts/launch.ts");
+  const keys = Object.keys(TYPE_BY_PREFIX).sort();
+  assert.ok(keys.length > 0);
   for (const path of [
     ["skills", "scoping", "references", "issue.md"],
     [".ja", "skills", "scoping", "references", "issue.md"],

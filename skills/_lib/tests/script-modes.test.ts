@@ -9,21 +9,21 @@ import { trackedEntries } from "../../../hooks/_lib/shebang_scope.ts";
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 const CLI_SCRIPTS = [
-  "dr/scripts/pre-check.ts",
-  "dr/scripts/validate-dr.ts",
-  "dr/scripts/update-index.ts",
-  "outcome/scripts/validate-outcome.ts",
-  "scoping/scripts/find-prior-research.ts",
-  "implement/scripts/launch.ts",
-].flatMap((rel) => [`skills/${rel}`, `.ja/skills/${rel}`]);
+  "skills/dr/scripts/pre-check.ts",
+  "skills/dr/scripts/validate-dr.ts",
+  "skills/dr/scripts/update-index.ts",
+  "skills/outcome/scripts/validate-outcome.ts",
+  "skills/scoping/scripts/find-prior-research.ts",
+  "skills/implement/scripts/launch.ts",
+];
 
 const CLI_SHEBANG = "#!/usr/bin/env bun";
 const CLI_MODE = "100755";
 const LIB_MODE = "100644";
 
-test("the CLI scripts in EN and .ja are tracked with mode 100755 and open with #!/usr/bin/env bun, and every other skill script is tracked with mode 100644", () => {
+test("the skill CLI scripts are tracked with mode 100755 and open with #!/usr/bin/env bun, and every other skill script is tracked with mode 100644", () => {
   const modeByPath = new Map(
-    trackedEntries([":(glob)skills/*/scripts/*.ts", ":(glob).ja/skills/*/scripts/*.ts"]).map(
+    trackedEntries([":(glob)skills/*/scripts/*.ts"]).map(
       ([mode, absolutePath]) => [relative(REPO_ROOT, absolutePath), mode],
     ),
   );

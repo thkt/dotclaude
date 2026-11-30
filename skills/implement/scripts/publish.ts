@@ -143,37 +143,17 @@ const publishFields = ({ prepared: { launch }, config, tree, actor }: PublishFac
   actor,
 });
 
-interface Expected {
-  number: number | null;
-  actor: string;
-  commit: string | null;
-  baseBranch: string;
-  repository: string;
-}
-
-const PULL_FIELDS: [string, (pull: Record<string, unknown>, expected: Expected) => boolean][] = [
-  ["number", (pull, { number }) => number === null || pull.number === number],
-  ["draft", (pull) => pull.draft === true],
-  ["author", (pull, { actor }) => objectOf(pull.user)?.login === actor],
-  ["head", (pull, { commit }) => objectOf(pull.head)?.sha === commit],
-  [
-    "base",
-    (pull, { baseBranch, repository }) => {
-      const base = objectOf(pull.base);
-      return base?.ref === baseBranch && objectOf(base?.repo)?.full_name === repository;
-    },
-  ],
-];
-
 const differingOf = (pull: Record<string, unknown>, facts: PublishFacts, commit: string | null): string[] => {
-  const expected = {
-    number: facts.last?.number ?? null,
-    actor: facts.actor,
-    commit,
-    baseBranch: facts.config.baseBranch,
-    repository: facts.prepared.launch.repository,
-  };
-  return PULL_FIELDS.filter(([, same]) => !same(pull, expected)).map(([name]) => name);
+  const differing: string[] = [];
+  if (facts.last !== null && pull.number !== facts.last.number) differing.push("number");
+  if (pull.draft !== true) differing.push("draft");
+  if (objectOf(pull.user)?.login !== facts.actor) differing.push("author");
+  if (headShaOf(pull) !== commit) differing.push("head");
+  const base = objectOf(pull.base);
+  if (base?.ref !== facts.config.baseBranch || objectOf(base?.repo)?.full_name !== facts.prepared.launch.repository) {
+    differing.push("base");
+  }
+  return differing;
 };
 
 const sha256Of = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");

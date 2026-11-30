@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { finishedSessionOf, implementStateOf } from "../scripts/launch-state.ts";
 import {
   SCRIPT,
   ISSUE,
@@ -57,6 +58,20 @@ import {
   signalWhileClaudeWaits,
   assertEndedBySignal,
 } from "./_launch-fixture.ts";
+
+test("the session state and resumable id agree for every combination of the two record predicates", () => {
+  for (const [session_id, validId] of [[undefined, false], [" ", false], [12, false], [" abc ", true]] as const) {
+    for (const [at, hasCompletion] of [[undefined, false], [null, false], [1, false], ["", true], ["date", true]] as const) {
+      const stored = { implement: { session_id, at } };
+      const expected = validId ? (hasCompletion ? "finished" : "unfinished") : "none";
+      assert.equal(implementStateOf(stored), expected);
+      assert.equal(finishedSessionOf(stored), expected === "finished" ? session_id : null);
+    }
+  }
+  for (const implement of [undefined, null, [], "session", 1, false]) {
+    assert.equal(implementStateOf({ implement }), "none");
+  }
+});
 
 test("the script runs as a command", () => {
   accessSync(SCRIPT, constants.X_OK);

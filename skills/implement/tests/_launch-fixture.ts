@@ -161,6 +161,7 @@ export const fixture = reused("fixture", (config: Record<string, unknown> | null
   mkdirSync(f.bin);
   mkdirSync(f.logs);
   git(f.root, "init", "-q", "--bare", "-b", "main", f.origin);
+  git(f.origin, "config", "receive.autogc", "false");
   git(f.root, "clone", "-q", f.origin, f.repo);
   git(f.repo, "checkout", "-q", "-b", "main");
   commitFile(f.repo, "README.md", "readme\n");

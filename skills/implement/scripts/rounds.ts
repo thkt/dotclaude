@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { git, LAUNCH_FILE, treeHash } from "../../../hooks/_lib/gate_record.ts";
 import { type ChildOutcome, type ChildRun, GIVE_REPLY, runClaudeOnce } from "./claude-child.ts";
-import { agreedIssueOf, ASSESSED, commitOntoOf, digestOf, finishedSessionOf, gateAt, headShapeOf, holding, implementStateOf, isStackedOn, type Launch, listOf, nonEmpty, notDoneOf, notImplemented, notPrepared, objectOf, oneLine, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, runQuiet, stopped, uncommittedOf, viewIssue, type WorktreeCall, worktreeStateOf, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, ASSESSED, commitOntoOf, digestOf, implementedAt, gateAt, headShapeOf, holding, implementStateOf, isStackedOn, type Launch, listOf, nonEmpty, notDoneOf, notPrepared, objectOf, oneLine, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, runQuiet, stopped, uncommittedOf, viewIssue, type WorktreeCall, worktreeStateOf, writeLaunch } from "./launch-state.ts";
 import { capturedParagraph, captureFailedPrompt, continuePrompt, earlierParagraph, INDEPENDENT_JUDGING_SCHEMA, INDEPENDENT_REVIEW_SCHEMA, independentOpening, type IssueText, JUDGE_EARLIER, JUDGING_SCHEMA, notCapturedParagraph, type CommitTarget, commitMessageOf, promptFor, PUBLISHED_FIELDS, repairPrompt, replyParagraph, rereadPrompt, resumePrompt, REVIEW_SCHEMA, REVIEW_TOOLS, reviewPrompt, ROLES, selfOpening, STATES } from "./prompts.ts";
 import { capture, type CaptureConfig, captureConfigOf, captureDecisionOf, captureStateOf, lastPassedOf } from "./capture.ts";
 
@@ -110,8 +110,7 @@ const resumeImplementing = (call: WorktreeCall, prompt: string, resume: string):
 
 export const implement = async (call: WorktreeCall): Promise<Result> => {
   const { worktree, fresh } = call;
-  const stop = (reason: string, detail: string, extra: Record<string, unknown> = {}) =>
-    stopped("implement", reason, detail, extra);
+  const stop = stopped.bind(null, "implement");
 
   const prepared = preparedAt(worktree);
   if (prepared === null) return stop("not-prepared", notPrepared(worktree));
@@ -369,14 +368,11 @@ const reviewStartOf = (worktree: string, stored: Record<string, unknown>, launch
 };
 
 export const review = async ({ worktree, model, effort }: WorktreeCall): Promise<Result> => {
-  const stop = (reason: string, detail: string, extra: Record<string, unknown> = {}) =>
-    stopped("review", reason, detail, extra);
+  const stop = stopped.bind(null, "review");
 
-  const prepared = preparedAt(worktree);
-  if (prepared === null) return stop("not-prepared", notPrepared(worktree));
-  const { gate, launchPath, stored, launch } = prepared;
-  const implemented = finishedSessionOf(stored);
-  if (implemented === null) return stop("not-implemented", notImplemented(worktree, stored));
+  const prepared = implementedAt(worktree);
+  if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
+  const { gate, launchPath, stored, launch, implemented } = prepared;
   const notDone = notDoneOf(worktree, stored, launch);
   if (notDone !== null) return stop(notDone.reason, notDone.detail);
   const tree = treeHash(gate.root);
@@ -440,14 +436,11 @@ const repairLine = (entry: unknown): string => {
 
 export const repair = async (call: WorktreeCall): Promise<Result> => {
   const { worktree } = call;
-  const stop = (reason: string, detail: string, extra: Record<string, unknown> = {}) =>
-    stopped("repair", reason, detail, extra);
+  const stop = stopped.bind(null, "repair");
 
-  const prepared = preparedAt(worktree);
-  if (prepared === null) return stop("not-prepared", notPrepared(worktree));
-  const { gate, launchPath, stored, launch } = prepared;
-  const implemented = finishedSessionOf(stored);
-  if (implemented === null) return stop("not-implemented", notImplemented(worktree, stored));
+  const prepared = implementedAt(worktree);
+  if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
+  const { gate, launchPath, stored, launch, implemented } = prepared;
   const reviews = stored.reviews;
   if (!Array.isArray(reviews) || reviews.length === 0) {
     return stop("not-reviewed", `launch.json of ${worktree} has no review record.`);
@@ -515,14 +508,11 @@ const readDigestOf = (stored: Record<string, unknown>): unknown => {
 
 export const reread = async (call: WorktreeCall): Promise<Result> => {
   const { worktree } = call;
-  const stop = (reason: string, detail: string, extra: Record<string, unknown> = {}) =>
-    stopped("reread", reason, detail, extra);
+  const stop = stopped.bind(null, "reread");
 
-  const prepared = preparedAt(worktree);
-  if (prepared === null) return stop("not-prepared", notPrepared(worktree));
-  const { gate, launchPath, stored, launch } = prepared;
-  const implemented = finishedSessionOf(stored);
-  if (implemented === null) return stop("not-implemented", notImplemented(worktree, stored));
+  const prepared = implementedAt(worktree);
+  if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
+  const { gate, launchPath, stored, launch, implemented } = prepared;
   if (readDigestOf(stored) === launch.issue_digest) {
     return stop("nothing-to-reread", `The implementing session of ${worktree} has already read the agreed version of Issue #${launch.issue}.`);
   }
@@ -573,14 +563,11 @@ const capturePromptOf = ({ issue, repository, base }: Launch, commit: CommitTarg
 
 export const continueWork = async (call: WorktreeCall): Promise<Result> => {
   const { worktree } = call;
-  const stop = (reason: string, detail: string, extra: Record<string, unknown> = {}) =>
-    stopped("continue", reason, detail, extra);
+  const stop = stopped.bind(null, "continue");
 
-  const prepared = preparedAt(worktree);
-  if (prepared === null) return stop("not-prepared", notPrepared(worktree));
-  const { gate, launchPath, stored, launch } = prepared;
-  const implemented = finishedSessionOf(stored);
-  if (implemented === null) return stop("not-implemented", notImplemented(worktree, stored));
+  const prepared = implementedAt(worktree);
+  if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
+  const { gate, launchPath, stored, launch, implemented } = prepared;
   const restacked = restack(worktree, stored, launch);
   if (restacked !== null) return stop(restacked.reason, restacked.detail);
   const state = worktreeStateOf(worktree, stored, launch);
