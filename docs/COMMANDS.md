@@ -29,9 +29,9 @@ A change with no Issue is published up to a draft PR by `/sweep`, `/dr`, or `/ou
 | Phase     | Content                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------ |
 | Target    | Read `.dotagents.json` and the Issue, and confirm what the run targets                     |
-| Prepare   | Cut an isolated worktree and run `setup`                                                   |
+| Prepare   | Cut an isolated worktree and check out submodules when it has any                          |
 | Implement | One implementation pass                                                                    |
-| Verify    | Capture, check, independent review, and repair, repeated until the review is accepted      |
+| Verify    | Capture, independent review, and repair, repeated until the review is accepted             |
 | Ship      | `/implement` commits once, and `launch.ts` pushes and opens a draft PR                     |
 | CI        | Wait for CI on the same head. The switch to ready stays with the `/implement` skill and the human |
 

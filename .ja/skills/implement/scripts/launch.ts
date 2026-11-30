@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /// <reference types="node" />
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { gateLocation, git, LAUNCH_FILE } from "../../../hooks/_lib/gate_record.ts";
 import { endAll } from "./claude-child.ts";
@@ -63,14 +63,6 @@ const descriptionOf = (title: string): string | null => {
   return words.length >= 2 ? words.join("-") : null;
 };
 
-const setupSteps = (setup: unknown): string[][] | null => {
-  if (setup === undefined || setup === null) return [];
-  if (typeof setup === "string") return setup.trim() === "" ? [] : [["/bin/sh", "-c", setup]];
-  const isArgv = (step: unknown): step is string[] =>
-    Array.isArray(step) && step.length > 0 && step.every((part) => typeof part === "string") && step[0] !== "";
-  return Array.isArray(setup) && setup.every(isArgv) ? setup : null;
-};
-
 const CONFIG_KEYS = ["repository", "remote", "baseBranch", "setup", "check", "feedbackCheck", "ciChecks", "capture"];
 
 const CONFIG_RULES: [(config: Record<string, unknown>) => boolean, string][] = [
@@ -100,15 +92,10 @@ const CONFIG_RULES: [(config: Record<string, unknown>) => boolean, string][] = [
 const configProblems = (config: Record<string, unknown> | null): string[] =>
   config === null ? [".dotagents.json is not a JSON object"] : CONFIG_RULES.filter(([holds]) => !holds(config)).map(([, message]) => message);
 
-const runSetup = (worktree: string): string | null => {
-  const config = parseObject(existsSync(join(worktree, ".dotagents.json")) ? readFileSync(join(worktree, ".dotagents.json"), "utf8") : "");
-  const steps = setupSteps(config?.setup);
-  if (steps === null) return "setup in .dotagents.json is neither a shell string nor an array of argv arrays";
-  for (const [file, ...args] of steps) {
-    const run = runShown(file, args, worktree);
-    if (run.status !== 0) return `setup step ${JSON.stringify([file, ...args])} ${exitOf(run)}`;
-  }
-  return null;
+const fetchSubmodules = (worktree: string): string | null => {
+  if (!existsSync(join(worktree, ".gitmodules"))) return null;
+  const run = runShown("git", ["submodule", "update", "--init", "--recursive"], worktree);
+  return run.status === 0 ? null : `git submodule update --init --recursive ${exitOf(run)}`;
 };
 
 interface PrepareCall {
@@ -213,8 +200,8 @@ const prepare = (argv: string[]): Result | null => {
   const { issue } = call;
   const { repository, branch, worktree, issueDigest } = plan;
   const kept = `The worktree ${worktree} and the branch ${branch} are left in place.`;
-  const setupFailure = runSetup(worktree);
-  if (setupFailure !== null) return prepareStop(issue, "setup-failed", `${setupFailure}. ${kept}`);
+  const submoduleFailure = fetchSubmodules(worktree);
+  if (submoduleFailure !== null) return prepareStop(issue, "submodule-failed", `${submoduleFailure}. ${kept}`);
   const gate = gateLocation(worktree);
   if (gate === null) return prepareStop(issue, "worktree-failed", `git could not locate the record directory of ${worktree}. ${kept}`);
   mkdirSync(gate.dir, { recursive: true });

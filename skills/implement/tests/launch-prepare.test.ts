@@ -73,21 +73,36 @@ test("prepare builds the worktree from origin's commit after the fetch, even whe
   assert.equal(git(worktreeOf(f), "rev-parse", "HEAD"), pushed);
 });
 
-test("prepare runs a shell-string setup and an argv-array setup with the worktree as cwd", () => {
-  const shell = fixture({ ...CONFIG, setup: "touch made-by-shell" });
-  assert.equal(prepare(shell).status, 0);
-  assert.ok(existsSync(join(worktreeOf(shell), "made-by-shell")));
-  const argv = fixture({ ...CONFIG, setup: [["touch", "first"], ["touch", "second"]] });
-  assert.equal(prepare(argv).status, 0);
-  assert.ok(existsSync(join(worktreeOf(argv), "first")));
-  assert.ok(existsSync(join(worktreeOf(argv), "second")));
+test("prepare leaves the setup in .dotagents.json unrun and succeeds even when that setup exits 1, in a repo without .gitmodules", () => {
+  const f = fixture({ ...CONFIG, setup: "touch made-by-setup; exit 1" });
+  const result = prepare(f);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(outputOf(result).ok, true);
+  assert.ok(!existsSync(join(worktreeOf(f), "made-by-setup")), "the setup did not run in the worktree");
 });
 
-test("prepare succeeds when a setup that exits 0 prints more than 1 MB to stdout and stderr", () => {
-  const f = fixture({ ...CONFIG, setup: "yes x | head -c 2000000; yes y | head -c 2000000 >&2" });
-  const result = prepare(f);
-  assert.equal(result.status, 0, result.stdout);
+const ALLOW_FILE_PROTOCOL = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "protocol.file.allow", GIT_CONFIG_VALUE_0: "always" };
+
+function fixtureWithSubmodule(): Fixture {
+  const f = fixture();
+  const sub = join(f.root, "sub");
+  git(f.root, "init", "-q", "-b", "main", sub);
+  commitFile(sub, "SUB.md", "sub\n");
+  git(f.repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "sub");
+  git(f.repo, "commit", "-q", "-m", "add submodule");
+  git(f.repo, "push", "-q", "origin", "main");
+  return f;
+}
+
+test("prepare checks out the submodule files into the worktree and leaves its status clean when the repo has .gitmodules", () => {
+  const f = fixtureWithSubmodule();
+  const result = run(f, ["prepare", "--repo", f.repo, "--issue", String(ISSUE)], ALLOW_FILE_PROTOCOL);
+  assert.equal(result.status, 0, result.stderr);
   assert.equal(outputOf(result).ok, true);
+  const worktree = worktreeOf(f);
+  assert.ok(existsSync(join(worktree, "sub", "SUB.md")), "the submodule file is in the worktree");
+  assert.equal(git(worktree, "status", "--porcelain"), "");
+  assert.ok(existsSync(launchPathOf(f)), "launch.json is recorded");
 });
 
 test("prepare cuts the branch description from a title of five or more English words at four words", () => {
@@ -449,15 +464,15 @@ test("prepare stops with worktree-failed when git cannot create the worktree", (
   assertStopped(prepare(f), "worktree-failed");
 });
 
-test("prepare stops with setup-failed for a failing shell or argv setup, and leaves the worktree and branch", () => {
-  for (const setup of ["exit 3", [["false"]]]) {
-    const f = fixture({ ...CONFIG, setup });
-    const out = assertStopped(prepare(f), "setup-failed");
-    const worktree = worktreeOf(f);
-    assert.ok(existsSync(worktree), "the worktree is left");
-    assert.equal(git(f.repo, "branch", "--list", `feat/${ISSUE}-publish-gate-ts`).replace(/^[*+ ]+/, ""), `feat/${ISSUE}-publish-gate-ts`);
-    assert.ok(String(out.detail).includes(worktree), "the detail names where the worktree is left");
-  }
+test("prepare stops with submodule-failed when git cannot fetch the submodule, leaves the worktree and branch, and records no launch.json", () => {
+  const f = fixtureWithSubmodule();
+  const out = assertStopped(prepare(f), "submodule-failed");
+  const worktree = worktreeOf(f);
+  assert.ok(existsSync(worktree), "the worktree is left");
+  assert.equal(branchOf(f).replace(/^[*+ ]+/, ""), `feat/${ISSUE}-publish-gate-ts`);
+  assert.ok(String(out.detail).includes(worktree), "the detail names where the worktree is left");
+  assert.ok(String(out.detail).includes("git submodule update --init --recursive exited"), String(out.detail));
+  assert.ok(!existsSync(launchPathOf(f)), "launch.json is not recorded");
 });
 
 test("prepare records issue_digest as the sha256 of the title, body, and state that gh returned", () => {

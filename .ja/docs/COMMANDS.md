@@ -29,9 +29,9 @@ Issue を経ない変更は `/sweep`、`/dr`、`/outcome` が自分で draft PR 
 | Phase     | 内容                                                                                |
 | --------- | ----------------------------------------------------------------------------------- |
 | Target    | `.dotagents.json` と Issue を読み、実行の対象を確かめる                             |
-| Prepare   | 隔離 worktree を用意し `setup` を走らせる                                           |
+| Prepare   | 隔離 worktree を用意し、submodule があれば取り出す                                  |
 | Implement | 1 回の実装パス                                                                      |
-| Verify    | capture、check、独立レビュー、修正を、レビューが受け入れられるまで繰り返す          |
+| Verify    | capture、独立レビュー、修正を、レビューが受け入れられるまで繰り返す                 |
 | Ship      | `/implement` が 1 回コミットし、`launch.ts` が push し、draft PR を開く             |
 | CI        | 同じ head で CI を待つ。ready への切り替えは `/implement` skill と人間が受け持つ    |
 
