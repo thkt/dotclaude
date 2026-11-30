@@ -3,17 +3,21 @@ import assert from "node:assert/strict";
 import { type ChildProcess, type SpawnSyncReturns, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { after } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -86,42 +90,117 @@ export interface Fixture {
   logs: string;
 }
 
-export function fixture(config: Record<string, unknown> | null = CONFIG): Fixture {
+const createdRoots: string[] = [];
+
+const templates = new Map<string, Fixture>();
+
+after(() => {
+  for (const root of createdRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  templates.clear();
+});
+
+function newRoot(): string {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "launch-")));
-  const origin = join(root, "origin.git");
-  const repo = join(root, "repo");
-  const bin = join(root, "bin");
-  const logs = join(root, "logs");
-  mkdirSync(bin);
-  mkdirSync(logs);
-  git(root, "init", "-q", "--bare", "-b", "main", origin);
-  git(root, "clone", "-q", origin, repo);
-  git(repo, "checkout", "-q", "-b", "main");
-  commitFile(repo, "README.md", "readme\n");
-  if (config !== null) commitFile(repo, ".dotagents.json", `${JSON.stringify(config)}\n`);
-  git(repo, "push", "-q", "origin", "main");
-  const f = { root, origin, repo, bin, logs };
+  createdRoots.push(root);
+  return root;
+}
+
+const layoutOf = (root: string): Fixture => ({
+  root,
+  origin: join(root, "origin.git"),
+  repo: join(root, "repo"),
+  bin: join(root, "bin"),
+  logs: join(root, "logs"),
+});
+
+function retargetFile(path: string, from: string, to: string): void {
+  const bytes = readFileSync(path);
+  const text = bytes.toString("latin1");
+  if (!text.includes(from)) return;
+  const rewritten = Buffer.from(text.replaceAll(from, to), "latin1");
+  if (rewritten.length !== bytes.length) throw new Error(`rewriting ${path} changed its length from ${bytes.length} to ${rewritten.length}`);
+  writeFileSync(path, rewritten);
+}
+
+function retarget(dir: string, from: string, to: string): void {
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    const stat = lstatSync(path);
+    if (stat.isSymbolicLink()) {
+      const target = readlinkSync(path);
+      if (target.includes(from)) throw new Error(`symlink ${path} points into the template ${from}: ${target}`);
+    } else if (stat.isDirectory()) {
+      retarget(path, from, to);
+    } else if (stat.isFile()) {
+      retargetFile(path, from, to);
+    }
+  }
+}
+
+function copyOf(template: Fixture): Fixture {
+  const copy = layoutOf(newRoot());
+  cpSync(template.root, copy.root, { recursive: true, verbatimSymlinks: true });
+  retarget(copy.root, template.root, copy.root);
+  const bodies = builtBodies.get(template);
+  if (bodies !== undefined) builtBodies.set(copy, new Map(bodies));
+  return copy;
+}
+
+function reused<A extends unknown[]>(name: string, build: (...args: A) => Fixture): (...args: A) => Fixture {
+  return (...args: A): Fixture => {
+    const key = `${name}${JSON.stringify(args)}`;
+    let template = templates.get(key);
+    if (template === undefined) {
+      template = build(...args);
+      templates.set(key, template);
+    }
+    return copyOf(template);
+  };
+}
+
+export const fixture = reused("fixture", (config: Record<string, unknown> | null = CONFIG): Fixture => {
+  const f = layoutOf(newRoot());
+  mkdirSync(f.bin);
+  mkdirSync(f.logs);
+  git(f.root, "init", "-q", "--bare", "-b", "main", f.origin);
+  git(f.root, "clone", "-q", f.origin, f.repo);
+  git(f.repo, "checkout", "-q", "-b", "main");
+  commitFile(f.repo, "README.md", "readme\n");
+  if (config !== null) commitFile(f.repo, ".dotagents.json", `${JSON.stringify(config)}\n`);
+  git(f.repo, "push", "-q", "origin", "main");
   fakeGh(f, ISSUE_REPLY);
   fakeGit(f, DEFAULT_REMOTES);
   return f;
-}
+});
 
-const ghReplyPath = (f: Fixture): string => join(f.logs, "gh-reply.json");
+const GH_REPLY = "gh-reply.json";
 
-const ghRepoReplyPath = (f: Fixture): string => join(f.logs, "gh-repo-reply.json");
+const GH_REPO_REPLY = "gh-repo-reply.json";
 
-const remotesPath = (f: Fixture): string => join(f.logs, "git-remotes.txt");
+const GIT_REMOTES = "git-remotes.txt";
+
+const GH_USER_REPLY = "gh-user-reply.txt";
+
+const GH_PULLS_REPLY = "gh-pulls-reply.json";
+
+const GH_PULLS_ARGS = "gh-pulls-args";
+
+const ghReplyPath = (f: Fixture): string => join(f.logs, GH_REPLY);
+
+const ghRepoReplyPath = (f: Fixture): string => join(f.logs, GH_REPO_REPLY);
+
+const remotesPath = (f: Fixture): string => join(f.logs, GIT_REMOTES);
 
 const FAIL = "echo 'not found' >&2\nexit 1\n";
 
 const onAdjacent = (first: string, second: string, body: string): string =>
   `prev=""\nfor arg in "$@"; do\n  if [ "$prev" = "${first}" ] && [ "$arg" = "${second}" ]; then\n${body}  fi\n  prev="$arg"\ndone\n`;
 
-const ghUserReplyPath = (f: Fixture): string => join(f.logs, "gh-user-reply.txt");
+const ghUserReplyPath = (f: Fixture): string => join(f.logs, GH_USER_REPLY);
 
-const ghPullsReplyPath = (f: Fixture): string => join(f.logs, "gh-pulls-reply.json");
+const ghPullsReplyPath = (f: Fixture): string => join(f.logs, GH_PULLS_REPLY);
 
-export const ghPullsArgsPath = (f: Fixture): string => join(f.logs, "gh-pulls-args");
+export const ghPullsArgsPath = (f: Fixture): string => join(f.logs, GH_PULLS_ARGS);
 
 interface ApiReplies {
   user?: string | null;
@@ -141,11 +220,11 @@ export function fakeGh(
   if (repoReply !== null) writeFileSync(ghRepoReplyPath(f), JSON.stringify(repoReply));
   if (user !== null) writeFileSync(ghUserReplyPath(f), user);
   if (pulls !== null) writeFileSync(ghPullsReplyPath(f), pulls);
-  const answer = (path: string, value: unknown) => (reply === null || value === null ? FAIL : `cat '${path}'\nexit 0\n`);
-  const userBody = answer(ghUserReplyPath(f), user);
-  const pullsBody = `printf '%s\\n' "$@" > '${ghPullsArgsPath(f)}'\n${answer(ghPullsReplyPath(f), pulls)}`;
-  const repoBody = answer(ghRepoReplyPath(f), repoReply);
-  const body = reply === null ? FAIL : `cat '${ghReplyPath(f)}'\n`;
+  const answer = (name: string, value: unknown) => (reply === null || value === null ? FAIL : `cat "$LOGS/${name}"\nexit 0\n`);
+  const userBody = answer(GH_USER_REPLY, user);
+  const pullsBody = `printf '%s\\n' "$@" > "$LOGS/${GH_PULLS_ARGS}"\n${answer(GH_PULLS_REPLY, pulls)}`;
+  const repoBody = answer(GH_REPO_REPLY, repoReply);
+  const body = reply === null ? FAIL : `cat "$LOGS/${GH_REPLY}"\n`;
   writeFileSync(
     join(f.bin, "gh"),
     `#!/bin/sh\n${onAdjacent("api", "user", userBody)}${onPulls(pullsBody)}${onAdjacent("repo", "view", repoBody)}${body}`,
@@ -156,7 +235,7 @@ export function fakeGh(
 export function fakeGit(f: Fixture, remotes: string | null): void {
   if (remotes === null) rmSync(remotesPath(f), { force: true });
   else writeFileSync(remotesPath(f), remotes);
-  const answer = `if [ -f '${remotesPath(f)}' ]; then cat '${remotesPath(f)}'; exit 0; fi\nexit 1\n`;
+  const answer = `if [ -f "$LOGS/${GIT_REMOTES}" ]; then cat "$LOGS/${GIT_REMOTES}"; exit 0; fi\nexit 1\n`;
   writeFileSync(join(f.bin, "git"), `#!/bin/sh\n${onAdjacent("remote", "-v", answer)}exec '${REAL_GIT}' "$@"\n`, { mode: 0o755 });
 }
 
@@ -299,13 +378,15 @@ process.exit(step.exit || 0);
   );
 }
 
-export function implemented(beforeCheck = ""): Fixture {
+function buildImplemented(beforeCheck = ""): Fixture {
   const f = fixture();
   assert.equal(prepare(f).status, 0);
   fakeClaude(f, beforeCheck + PASS_CHECK + SESSION_REPLY);
   assert.equal(run(f, ["implement", "--worktree", worktreeOf(f)]).status, 0);
   return f;
 }
+
+export const implemented = reused("implemented", buildImplemented);
 
 export const review = (f: Fixture, ...extra: string[]) => run(f, ["review", "--worktree", worktreeOf(f), ...extra]);
 
@@ -339,7 +420,7 @@ export function fakeRepairer(f: Fixture, body: string): void {
 
 export const repair = (f: Fixture, ...extra: string[]) => run(f, ["repair", "--worktree", worktreeOf(f), ...extra]);
 
-export function rejected(): Fixture {
+function buildRejected(): Fixture {
   const f = implemented();
   fakeReviewer(f, REJECTED);
   const result = review(f);
@@ -347,6 +428,8 @@ export function rejected(): Fixture {
   assert.equal(outputOf(result).verdict, "rejected");
   return f;
 }
+
+export const rejected = reused("rejected", buildRejected);
 
 export type Stored = Record<string, unknown> & { reviews: Record<string, unknown>[]; repairs: Record<string, unknown>[] };
 
@@ -493,11 +576,11 @@ export const REPAIRED: Turn = { edit: true, check: true, reply: { session_id: "s
 
 export const runLaunch = (f: Fixture, ...extra: string[]) => run(f, ["run", "--worktree", worktreeOf(f), ...extra]);
 
-export const prepared = (): Fixture => {
+export const prepared = reused("prepared", (): Fixture => {
   const f = fixture();
   assert.equal(prepare(f).status, 0);
   return f;
-};
+});
 
 export const CHANGED_BODY = { ...ISSUE_REPLY, body: "body changed after prepare" };
 
@@ -650,12 +733,14 @@ export function agreedAfterChange(arrange: () => Fixture = implemented): Fixture
   return f;
 }
 
-export function accepted(): Fixture {
+function buildAccepted(): Fixture {
   const f = implemented();
   fakeReviewer(f, CLEAN);
   assert.equal(review(f).status, 0);
   return f;
 }
+
+export const accepted = reused("accepted", buildAccepted);
 
 export const continueWork = (f: Fixture, ...extra: string[]) => run(f, ["continue", "--worktree", worktreeOf(f), ...extra]);
 
@@ -669,12 +754,14 @@ export function fakeContinuer(f: Fixture, body: string): void {
   );
 }
 
-export function unfinished(): Fixture {
+function buildUnfinished(): Fixture {
   const f = prepared();
   fakeClaude(f, SESSION_REPLY);
   assertStopped(run(f, ["implement", "--worktree", worktreeOf(f)]), "not-done");
   return f;
 }
+
+export const unfinished = reused("unfinished", buildUnfinished);
 
 export function gateDisabled(f: Fixture): void {
   rmSync(join(git(worktreeOf(f), "rev-parse", "--path-format=absolute", "--git-path", "agent-gate"), "config.json"));
@@ -738,13 +825,15 @@ export const implementAt = (f: Fixture, ...extra: string[]) => run(f, ["implemen
 
 export const implementRecordOf = (f: Fixture): Record<string, unknown> => (launchRecord(worktreeOf(f)) as { implement: Record<string, unknown> }).implement;
 
-export function interrupted(): Fixture {
+function buildInterrupted(): Fixture {
   const f = prepared();
   fakeImplementer(f, [{ exit: 3 }]);
   assertStopped(implementAt(f), "child-failed");
   fakeImplementer(f, []);
   return f;
 }
+
+export const interrupted = reused("interrupted", buildInterrupted);
 
 export const interruptedId = (f: Fixture): string => String(implementRecordOf(f).session_id);
 
@@ -823,7 +912,7 @@ export const BRANCH = `feat/${ISSUE}-publish-gate-ts`;
 
 export const publishable = (f: Fixture, env: Record<string, string> = {}) => run(f, ["publishable", "--worktree", worktreeOf(f)], env);
 
-export function acceptedWithChanges(config: Record<string, unknown> = CONFIG, plan: Record<string, Step> = CLEAN): Fixture {
+function buildAcceptedWithChanges(config: Record<string, unknown> = CONFIG, plan: Record<string, Step> = CLEAN): Fixture {
   const f = fixture(config);
   assert.equal(prepare(f).status, 0);
   fakeClaude(f, `echo changed >> README.md\necho new > NEW.md\n${PASS_CHECK}${SESSION_REPLY}`);
@@ -834,12 +923,16 @@ export function acceptedWithChanges(config: Record<string, unknown> = CONFIG, pl
   return f;
 }
 
-export function committed(config: Record<string, unknown> = CONFIG, plan: Record<string, Step> = CLEAN): Fixture {
+export const acceptedWithChanges = reused("acceptedWithChanges", buildAcceptedWithChanges);
+
+function buildCommitted(config: Record<string, unknown> = CONFIG, plan: Record<string, Step> = CLEAN): Fixture {
   const f = acceptedWithChanges(config, plan);
   git(worktreeOf(f), "add", "-A");
   git(worktreeOf(f), "commit", "-q", "-m", "reviewed change");
   return f;
 }
+
+export const committed = reused("committed", buildCommitted);
 
 export const PR_URL = "https://github.com/owner/repo/pull/9";
 
@@ -873,22 +966,26 @@ export const matchingPull = (f: Fixture, extra: Record<string, unknown> = {}): R
 
 export const withPulls = (f: Fixture, pulls: unknown): void => fakeGh(f, ISSUE_REPLY, REPO_REPLY, { pulls: JSON.stringify(pulls) });
 
-export function publishedReady(): Fixture {
+function buildPublishedReady(): Fixture {
   const f = committed();
   withPulls(f, [matchingPull(f)]);
   return f;
 }
 
+export const publishedReady = reused("publishedReady", buildPublishedReady);
+
 export const published = (f: Fixture, env: Record<string, string> = {}) => run(f, ["published", "--worktree", worktreeOf(f)], env);
 
 export const PULL_UNREADABLE_DETAIL = `gh listed an open pull request for the branch ${BRANCH} that lacks a positive integer number or a non-empty html_url.`;
 
-export function publishedOnce(): Fixture {
+function buildPublishedOnce(): Fixture {
   const f = publishedReady();
   const result = published(f);
   assert.equal(result.status, 0, result.stdout);
   return f;
 }
+
+export const publishedOnce = reused("publishedOnce", buildPublishedOnce);
 
 export const publicationsOf = (f: Fixture): Record<string, unknown>[] => launchRecord(worktreeOf(f)).publications as Record<string, unknown>[];
 
@@ -1015,7 +1112,7 @@ export function fakeCapture(f: Fixture, body: string): void {
   );
 }
 
-export function capturing(setting: CaptureSetting = {}, body = WRITE_PNG): Fixture {
+function buildCapturing(setting: CaptureSetting = {}, body = WRITE_PNG): Fixture {
   const f = fixture({ ...CONFIG, check: setting.check ?? COUNT_CHECK, capture: settingOf(setting) });
   writeFileSync(join(f.logs, "shot.png"), PNG);
   assert.equal(prepare(f).status, 0);
@@ -1024,6 +1121,8 @@ export function capturing(setting: CaptureSetting = {}, body = WRITE_PNG): Fixtu
   fakeCapture(f, body);
   return f;
 }
+
+export const capturing = reused("capturing", buildCapturing);
 
 export const captureAt = (f: Fixture, env: Record<string, string> = {}) => run(f, ["capture", "--worktree", worktreeOf(f)], env);
 
@@ -1061,13 +1160,15 @@ export function commitAll(f: Fixture, message: string): void {
   git(worktreeOf(f), "commit", "-q", "-m", message);
 }
 
-export function withMedia(setting: CaptureSetting = {}, body?: string): Fixture {
+function buildWithMedia(setting: CaptureSetting = {}, body?: string): Fixture {
   const f = body === undefined ? capturing(setting) : capturing(setting, body);
   writeFileSync(join(f.logs, "clip.mp4"), MP4);
   capturedAndReviewed(f);
   commitAll(f, "reviewed change with media");
   return f;
 }
+
+export const withMedia = reused("withMedia", buildWithMedia);
 
 export const twoMedia = (): Fixture => withMedia({ destination: "trial/evidence/media/" }, WRITE_PNG_AND_MP4);
 
