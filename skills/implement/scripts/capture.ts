@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import { endGroup } from "./claude-child.ts";
-import { baseConfigOf, DONE_GATE, finishedSessionOf, gateStatusOf, isCapture, isPositiveInteger, listOf, notDoneOf, notImplemented, notPrepared, objectOf, parseObject, type Prepared, preparedAt, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, baseConfigOf, commitOntoOf, DONE_GATE, finishedSessionOf, gateStatusOf, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, notImplemented, notPrepared, objectOf, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { commitMessageOf } from "./prompts.ts";
 
 interface CaptureState {
   config: CaptureConfig;
@@ -197,6 +198,7 @@ interface Shooting {
   worktree: string;
   root: string;
   launchPath: string;
+  launch: Launch;
   stored: Record<string, unknown>;
   captures: unknown[];
   destination: string;
@@ -213,7 +215,26 @@ const failedCheckTail = async (worktree: string): Promise<string | null> => {
   return checked.code === 0 ? null : logTailOf(checked.text);
 };
 
-const settleShot = async (shot: Shot, { worktree, root, launchPath, stored, captures, destination, decision, tree, n, output, timeoutMs }: Shooting): Promise<Result> => {
+const commitArgsOf = (worktree: string, launch: Launch, stored: Record<string, unknown>): string[] | Problem => {
+  const head = runQuiet("git", ["rev-parse", "HEAD"], worktree);
+  if (head.status !== 0) return { reason: "commit-failed", detail: outputOf(head) };
+  if (head.stdout.trim() !== commitOntoOf(stored, launch)) return ["commit", "--amend", "--no-edit"];
+  const agreed = agreedIssueOf(launch, worktree);
+  if (!("found" in agreed)) return agreed;
+  return ["commit", "-m", commitMessageOf(launch.issue, agreed.found.title)];
+};
+
+const commitMedia = (worktree: string, launch: Launch, stored: Record<string, unknown>): Problem | null => {
+  const commitArgs = commitArgsOf(worktree, launch, stored);
+  if ("reason" in commitArgs) return commitArgs;
+  for (const args of [["add", "-A"], commitArgs]) {
+    const ran = runQuiet("git", args, worktree);
+    if (ran.status !== 0) return { reason: "commit-failed", detail: outputOf(ran) };
+  }
+  return null;
+};
+
+const settleShot = async (shot: Shot, { worktree, root, launchPath, launch, stored, captures, destination, decision, tree, n, output, timeoutMs }: Shooting): Promise<Result> => {
   const exitCode = shot.timedOut ? null : shot.code;
   const record = (outcome: string, extra: Record<string, unknown> = {}) => {
     const entry = { n, tree, output, outcome, exit_code: exitCode, log_tail: outcome === "passed" ? "" : logTailOf(shot.text), ...extra, at: new Date().toISOString() };
@@ -236,7 +257,10 @@ const settleShot = async (shot: Shot, { worktree, root, launchPath, stored, capt
   }
   const { files } = media;
   record("passed", { files, installed });
-  const logTail = installed === tree ? null : await failedCheckTail(worktree);
+  if (installed === tree) return { action: "capture", ok: true, decision, tree, n, output, files, installed };
+  const uncommitted = commitMedia(worktree, launch, stored);
+  if (uncommitted !== null) return stopped("capture", uncommitted.reason, uncommitted.detail, { tree, n, output, files, installed });
+  const logTail = await failedCheckTail(worktree);
   if (logTail !== null) {
     const detail = "done_gate.ts check did not pass after the media were installed.";
     return stopped("capture", "not-done", detail, { tree, n, output, files, installed, log_tail: logTail });
@@ -278,7 +302,7 @@ export const capture = async ({ worktree }: WorktreeCall): Promise<Result> => {
   const shot = await runInGroup(argv, worktree, timeoutMs);
   if ("error" in shot) return stop("capture-unavailable", `The capture command could not start: ${shot.error}`);
 
-  return settleShot(shot, { worktree, root: gate.root, launchPath, stored, captures, destination: config.destination, decision, tree, n, output, timeoutMs });
+  return settleShot(shot, { worktree, root: gate.root, launchPath, launch, stored, captures, destination: config.destination, decision, tree, n, output, timeoutMs });
 };
 
 export const endCapture = () => {

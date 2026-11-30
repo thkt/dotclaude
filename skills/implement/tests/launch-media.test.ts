@@ -26,6 +26,7 @@ import {
   expectedBody,
   fakeCapture,
   fakeReviewer,
+  git,
   headOf,
   imageAttached,
   launchRecord,
@@ -124,7 +125,8 @@ test("a file under the destination without a media extension and a media deleted
   });
   fakeReviewer(f, CLEAN);
   assert.equal(outputOf(review(f)).verdict, "accepted");
-  commitAll(f, "media and notes");
+  git(worktreeOf(f), "add", "-A");
+  git(worktreeOf(f), "commit", "-q", "--amend", "--no-edit");
   assert.deepEqual(bodyOut(f).media, ["media/list.png"]);
 });
 
@@ -136,7 +138,6 @@ test("a media that the base has and the change deletes is not listed", () => {
   rewriteLaunch(f, (stored) => ({ ...stored, base: headOf(f) }));
   passCheck(f);
   capturedAndReviewed(f);
-  commitAll(f, "replaced media");
   assert.ok(!existsSync(join(worktreeOf(f), "media", "old.png")));
   assert.deepEqual(bodyOut(f).media, ["media/list.png"]);
 });
@@ -156,7 +157,6 @@ test("on a stacked commit, body lists every media added from the base to HEAD in
   passCheck(f);
   fakeCapture(f, WRITE_TWO_PNGS);
   capturedAndReviewed(f);
-  commitAll(f, "stacked change");
   const out = bodyOut(f);
   assert.deepEqual(out.media, ["media/list.png", "media/more.png"]);
 });

@@ -108,6 +108,12 @@ export const agreedIssueOf = ({ issue, repository, issue_digest }: Launch, workt
   return { reason: "requirements-changed", detail };
 };
 
+export const commitOntoOf = (stored: Record<string, unknown>, { base }: Launch): string => {
+  const publications = listOf(stored, "publications");
+  const published = objectOf(publications[publications.length - 1])?.commit;
+  return nonEmpty(published) ? published : base;
+};
+
 const REMOTE_LINE = /^(\S+)\s+(\S+)\s+\((fetch|push)\)$/;
 const GITHUB_URL = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
 const PUSH_PERMISSIONS = ["ADMIN", "MAINTAIN", "WRITE"];
