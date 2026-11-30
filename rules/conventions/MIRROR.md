@@ -4,12 +4,12 @@ Conventions for how `.ja/` and the English files correspond.
 
 ## Canonical side and mirroring
 
-`.ja/` is canonical: edit there first and mirror to the English side in the same commit. The mirror target is the path without the `.ja/` prefix.
+`.ja/` is for reading Japanese documentation. Edit translated documents there first and update the English side in the same commit. The English path omits the `.ja/` prefix.
 
 | Subject        | Rule                                                                                                                                                  |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Direction      | Never let a phrasing that exists only for the English side flow back into `.ja/`. Split the test per language when per-language assertions are needed |
-| Test placement | English side only. Code under `.ja/` never runs, and a doubled run cannot detect drift that goes stale on both sides                                  |
+| Test placement | Keep tests with the runtime. Check translated instructions and values against that same implementation                                  |
 | Prose language | Japanese under `.ja/`, English everywhere else. Covers comments, test names, and assertion messages                                                   |
 | Exceptions     | Data a test matches against keeps its original language. What decides it is the path                                                                  |
 
@@ -17,7 +17,8 @@ Conventions for how `.ja/` and the English files correspond.
 
 The form is decided by content. Never sync translated files with `cp`.
 
-| File                                              | Mirroring                                                                                                                                      |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Carries prose (Markdown, prompt-embedding script) | Translate the prose (comments / prompts / message strings). Code structure, identifiers, stopped values, JSON keys, and schemas stay identical |
-| No prose                                          | Identical copy                                                                                                                                 |
+| File | Treatment |
+| --- | --- |
+| Document | Translate the prose and preserve identifiers, JSON keys, and schemas in code examples |
+| TypeScript | Keep scripts, including embedded prompts, at their runtime paths only. Commands in Japanese documents use those paths |
+| Configuration without prose | Keep any mirrored copies identical |

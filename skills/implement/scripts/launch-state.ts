@@ -255,6 +255,14 @@ export const notImplemented = (worktree: string, stored: Record<string, unknown>
     ? `launch.json of ${worktree} has no implement.session_id.`
     : `The implementing session of ${worktree} has not finished. Call implement or run to resume it.`;
 
+export const implementedAt = (worktree: string): (Prepared & { implemented: string }) | Problem => {
+  const prepared = preparedAt(worktree);
+  if (prepared === null) return { reason: "not-prepared", detail: notPrepared(worktree) };
+  const implemented = finishedSessionOf(prepared.stored);
+  if (implemented === null) return { reason: "not-implemented", detail: notImplemented(worktree, prepared.stored) };
+  return { ...prepared, implemented };
+};
+
 export let holding: Holding | null = null;
 
 export const setHolding = (held: Holding | null): void => {

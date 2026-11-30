@@ -57,3 +57,21 @@ test("a backslash-escaped quote inside a literal does not end the literal", () =
   const path_ = writeFixture("m.py", '"Docstring with \\" an escaped quote inside it."\n');
   assert.deepEqual(extractProse(path_), ['Docstring with \\" an escaped quote inside it.']);
 });
+
+test("blank lines and comments preserve a header, while a second token disqualifies a docstring", () => {
+  const source = [
+    "class Example:",
+    "    # before the docstring",
+    "",
+    '    "class documentation"',
+    "    def method(self):",
+    '        "first" "second"',
+    '        "too late"',
+    "# last comment",
+  ];
+  assert.deepEqual(extractProse(writeFixture("example.py", source.join("\n"))), [
+    "class documentation",
+    "# before the docstring",
+    "# last comment",
+  ]);
+});

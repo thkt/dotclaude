@@ -134,86 +134,51 @@ ${laterReply("why the capture failed; what you changed")}
 
 export const REVIEW_TOOLS = "Read,Glob,Grep,LS";
 
-export const REVIEW_SCHEMA = {
+const requiredObject = <T extends Record<string, unknown>>(properties: T) => ({
   type: "object",
   additionalProperties: false,
-  required: ["findings", "verified"],
-  properties: {
-    findings: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["required", "location", "condition", "problem", "action"],
-        properties: {
-          required: { type: "boolean" },
-          location: { type: "string" },
-          condition: { type: "string" },
-          problem: { type: "string" },
-          action: { type: "string" },
-        },
-      },
-    },
-    verified: { type: "string" },
-  },
-};
-
-const PREVIOUS_SCHEMA = {
-  type: "array",
-  items: {
-    type: "object",
-    additionalProperties: false,
-    required: ["key", "state", "reason"],
-    properties: {
-      key: { type: "string" },
-      state: { type: "string", enum: ["fixed", "open", "withdrawn"] },
-      reason: { type: "string" },
-    },
-  },
-};
-
-export const JUDGING_SCHEMA = {
-  ...REVIEW_SCHEMA,
-  required: [...REVIEW_SCHEMA.required, "previous"],
-  properties: { ...REVIEW_SCHEMA.properties, previous: PREVIOUS_SCHEMA },
-};
-
-export const STATES: readonly unknown[] = PREVIOUS_SCHEMA.items.properties.state.enum;
-
-const PUBLISHED_PROPERTIES = {
-  assessments: {
-    type: "object",
-    additionalProperties: false,
-    required: [...ASSESSED],
-    properties: Object.fromEntries(ASSESSED.map((name) => [name, { type: "string" }])),
-  },
-  documents: {
-    type: "array",
-    items: {
-      type: "object",
-      additionalProperties: false,
-      required: ["path", "role", "reason"],
-      properties: {
-        path: { type: "string" },
-        role: { type: "string", enum: ["current", "historical", "proposal"] },
-        reason: { type: "string" },
-      },
-    },
-  },
-  handoff: { type: "array", items: { type: "string" } },
-};
-
-export const ROLES: readonly unknown[] = PUBLISHED_PROPERTIES.documents.items.properties.role.enum;
-
-const publishing = <Schema extends typeof REVIEW_SCHEMA>(schema: Schema) => ({
-  ...schema,
-  required: [...schema.required, ...Object.keys(PUBLISHED_PROPERTIES)],
-  properties: { ...schema.properties, ...PUBLISHED_PROPERTIES },
+  required: Object.keys(properties),
+  properties,
 });
 
-export const INDEPENDENT_REVIEW_SCHEMA = publishing(REVIEW_SCHEMA);
+const arrayOf = <T>(items: T) => ({ type: "array", items });
+const stringField = { type: "string" };
 
-export const INDEPENDENT_JUDGING_SCHEMA = publishing(JUDGING_SCHEMA);
+export const STATES: readonly unknown[] = ["fixed", "open", "withdrawn"];
+export const ROLES: readonly unknown[] = ["current", "historical", "proposal"];
+
+export const REVIEW_SCHEMA = requiredObject({
+  findings: arrayOf(requiredObject({
+    required: { type: "boolean" },
+    location: stringField,
+    condition: stringField,
+    problem: stringField,
+    action: stringField,
+  })),
+  verified: stringField,
+});
+
+export const JUDGING_SCHEMA = requiredObject({
+  ...REVIEW_SCHEMA.properties,
+  previous: arrayOf(requiredObject({
+    key: stringField,
+    state: { type: "string", enum: STATES },
+    reason: stringField,
+  })),
+});
+
+const PUBLISHED_PROPERTIES = {
+  assessments: requiredObject(Object.fromEntries(ASSESSED.map((name) => [name, stringField]))),
+  documents: arrayOf(requiredObject({
+    path: stringField,
+    role: { type: "string", enum: ROLES },
+    reason: stringField,
+  })),
+  handoff: arrayOf(stringField),
+};
+
+export const INDEPENDENT_REVIEW_SCHEMA = requiredObject({ ...REVIEW_SCHEMA.properties, ...PUBLISHED_PROPERTIES });
+export const INDEPENDENT_JUDGING_SCHEMA = requiredObject({ ...JUDGING_SCHEMA.properties, ...PUBLISHED_PROPERTIES });
 
 const REVIEW_POINTS = `Assess four separate things:
 1. Code: correctness at the input boundaries, state written to disk, behavior when something fails, and concrete redundancy (the same file read or the same judgment computed twice).

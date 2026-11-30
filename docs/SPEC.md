@@ -227,14 +227,14 @@ Each test's name states the convention it binds.
 
 ## Mirror contract
 
-`.ja/` is canonical, and the English side is mirrored in the same commit. [MIRROR.md](../rules/conventions/MIRROR.md) carries the details.
+For translated documents, the Japanese reading copy in `.ja/` is canonical. Update the English version in the same commit. [MIRROR.md](../rules/conventions/MIRROR.md) carries the details.
 
 | Target                          | Treatment                                                  |
 | ------------------------------- | ---------------------------------------------------------- |
-| File carrying prose             | Translate the prose alone; identifiers and schemas stay identical |
-| File carrying no prose          | Identical copy                                             |
+| Translated document             | Translate the prose alone; identifiers and schemas stay identical |
+| Configuration carrying no prose | Identical copy                                             |
 | `output-styles/**`              | No mirror. One Japanese file at the real path              |
-| Tests                           | English side only                                          |
+| TypeScript and tests            | Runtime paths only                                          |
 
 ## What to touch when adding
 

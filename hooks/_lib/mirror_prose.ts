@@ -97,139 +97,75 @@ function readStringLiteral(
   return { content, end };
 }
 
-function readComment(src: string, i: number): { text: string; end: number } {
-  const n = src.length;
-  let j = i;
-  while (j < n && src[j] !== "\n") j++;
-  return { text: src.slice(i, j), end: j };
-}
+type PythonToken = { kind: "newline" | "blank" | "comment" | "string" | "code"; text: string };
 
-interface LineScanState {
-  atModuleStart: boolean;
-  afterHeader: boolean;
-  noTokenYet: boolean;
-  leadsWithString: boolean;
-  stringIsAlone: boolean;
-  pendingDoc: string[] | null;
-  codeText: string;
-}
-
-function initialLineScanState(): LineScanState {
-  return {
-    atModuleStart: true,
-    afterHeader: false,
-    noTokenYet: true,
-    leadsWithString: false,
-    stringIsAlone: true,
-    pendingDoc: null,
-    codeText: "",
-  };
-}
-
-function endLogicalLine(state: LineScanState, docstrings: string[]): void {
-  if (!state.noTokenYet) {
-    if (
-      state.leadsWithString &&
-      state.stringIsAlone &&
-      state.pendingDoc &&
-      (state.atModuleStart || state.afterHeader)
-    ) {
-      docstrings.push(...state.pendingDoc);
+function* pythonTokens(src: string): Generator<PythonToken> {
+  for (let i = 0; i < src.length;) {
+    const ch = src[i];
+    if (ch === "#") {
+      const newline = src.indexOf("\n", i);
+      const end = newline < 0 ? src.length : newline;
+      if (!src.startsWith("#!", i)) yield { kind: "comment", text: src.slice(i, end) };
+      i = end;
+      continue;
     }
-    state.afterHeader = DEF_OR_CLASS_HEADER.test(state.codeText.trim());
-    state.atModuleStart = false;
+    const start = matchStringStart(src, i);
+    if (start !== null) {
+      const literal = readStringLiteral(src, start.contentStart, start.quoteChar, start.triple);
+      yield { kind: "string", text: literal.content };
+      i = literal.end;
+      continue;
+    }
+    switch (ch) {
+      case "\n":
+        yield { kind: "newline", text: ch };
+        break;
+      case " ":
+      case "\t":
+      case "\r":
+        yield { kind: "blank", text: " " };
+        break;
+      default:
+        yield { kind: "code", text: ch };
+    }
+    i++;
   }
-  state.noTokenYet = true;
-  state.leadsWithString = false;
-  state.stringIsAlone = true;
-  state.pendingDoc = null;
-  state.codeText = "";
-}
-
-function applyStringToken(state: LineScanState, content: string): void {
-  if (state.noTokenYet) {
-    state.leadsWithString = true;
-    state.pendingDoc = cleandoc(content);
-  } else {
-    state.stringIsAlone = false;
-  }
-  state.noTokenYet = false;
-}
-
-function tryNewline(
-  src: string,
-  i: number,
-  state: LineScanState,
-  docstrings: string[],
-): number | null {
-  if (src[i] !== "\n") return null;
-  endLogicalLine(state, docstrings);
-  return i + 1;
-}
-
-function tryBlank(src: string, i: number, state: LineScanState): number | null {
-  const ch = src[i];
-  if (ch !== " " && ch !== "\t" && ch !== "\r") return null;
-  state.codeText += " ";
-  return i + 1;
-}
-
-function tryComment(src: string, i: number, comments: string[]): number | null {
-  if (src[i] !== "#") return null;
-  const comment = readComment(src, i);
-  if (!comment.text.startsWith("#!")) comments.push(comment.text);
-  return comment.end;
-}
-
-function tryStringToken(src: string, i: number, state: LineScanState): number | null {
-  const stringStart = matchStringStart(src, i);
-  if (stringStart === null) return null;
-  const literal = readStringLiteral(
-    src,
-    stringStart.contentStart,
-    stringStart.quoteChar,
-    stringStart.triple,
-  );
-  applyStringToken(state, literal.content);
-  state.codeText += "S";
-  return literal.end;
-}
-
-function scanPlainChar(src: string, i: number, state: LineScanState): number {
-  if (state.leadsWithString) state.stringIsAlone = false;
-  state.noTokenYet = false;
-  state.codeText += src[i];
-  return i + 1;
-}
-
-function scanToken(
-  src: string,
-  i: number,
-  state: LineScanState,
-  docstrings: string[],
-  comments: string[],
-): number {
-  return (
-    tryNewline(src, i, state, docstrings) ??
-    tryBlank(src, i, state) ??
-    tryComment(src, i, comments) ??
-    tryStringToken(src, i, state) ??
-    scanPlainChar(src, i, state)
-  );
+  yield { kind: "newline", text: "\n" };
 }
 
 function pythonProse(src: string): string[] {
   const docstrings: string[] = [];
   const comments: string[] = [];
-  const state = initialLineScanState();
-
-  const n = src.length;
-  let i = 0;
-  while (i < n) {
-    i = scanToken(src, i, state, docstrings, comments);
+  let allowsDocstring = true;
+  let tokenCount = 0;
+  let candidate: string | null = null;
+  let code = "";
+  for (const { kind, text } of pythonTokens(src)) {
+    switch (kind) {
+      case "comment":
+        comments.push(text);
+        break;
+      case "blank":
+        code += text;
+        break;
+      case "newline":
+        if (candidate !== null && tokenCount === 1) docstrings.push(...cleandoc(candidate));
+        if (tokenCount > 0) allowsDocstring = DEF_OR_CLASS_HEADER.test(code.trim());
+        code = "";
+        candidate = null;
+        tokenCount = 0;
+        break;
+      case "string":
+        if (allowsDocstring && tokenCount === 0) candidate = text;
+        code += "S";
+        tokenCount++;
+        break;
+      case "code":
+        code += text;
+        tokenCount++;
+        break;
+    }
   }
-  endLogicalLine(state, docstrings);
-
   return [...docstrings, ...comments];
 }
 
@@ -302,12 +238,7 @@ export function isEnglishTarget(filePath: string): boolean {
     return false;
   }
   const counterpart = jaCounterpart(filePath);
-  if (counterpart === null) return false;
-  try {
-    return statSync(counterpart).isFile();
-  } catch {
-    return false;
-  }
+  return counterpart !== null && isReadableFile(counterpart);
 }
 
 export function checkEnglish(filePath: string): string | null {
