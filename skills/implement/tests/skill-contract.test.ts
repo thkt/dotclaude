@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,8 +16,6 @@ const sides = [
 const REVIEWS_FILTER = ".reviews[-1] | .self, .independent | {findings, verified}";
 const REPLY_FILTER = ".implement.reply";
 const ONTO_FILTER = ".publications[-1].commit // .base";
-
-const launchSource = readFileSync(join(root, "skills", "implement", "scripts", "launch.ts"), "utf8");
 
 const section = (doc: string, heading: string): string => {
   const start = doc.indexOf(`\n${heading}`);
@@ -37,8 +35,9 @@ const sentences = (text: string): string[] =>
   text.split(/(?<=。)|(?<=\.)\s+|\n/).map((sentence) => sentence.trim().replace(/[。.]$/, ""));
 
 test("every launch.ts action the skill calls is one the launch.ts usage lists, and the skill calls exactly prepare, run, publish, and agree", () => {
-  const usage = /const USAGE =([\s\S]*?);\n/.exec(launchSource)?.[1];
-  assert.ok(usage, "launch.ts lost its USAGE");
+  const result = spawnSync(process.execPath, ["skills/implement/scripts/launch.ts"], { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 2);
+  const usage = result.stderr;
   for (const { name, skill } of sides) {
     const actions = new Set([...skill.matchAll(/`launch\.ts ([a-z]+) --/g)].map((match) => match[1]));
     assert.deepEqual([...actions].sort(), ["agree", "prepare", "publish", "run"], `${name}: the actions SKILL.md calls`);
