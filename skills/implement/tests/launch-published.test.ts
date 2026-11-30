@@ -27,7 +27,7 @@ import {
   roundCalls,
   CHANGED_BODY,
   launchFile,
-  gateDisabled,
+  indexBroken,
   holdersOf,
   BRANCH,
   publishable,
@@ -189,14 +189,15 @@ test("published stops with the reason and detail publishable gives for each stat
       "not-done",
       () => {
         const f = publishedReady();
-        gateDisabled(f);
+        indexBroken(f);
         return { f, worktree: worktreeOf(f) };
       },
     ],
     [
-      "commit-mismatch",
+      "not-done",
       () => {
         const f = acceptedWithChanges();
+        git(worktreeOf(f), "reset", "-q", "--soft", String(launchRecord(worktreeOf(f)).base));
         return { f, worktree: worktreeOf(f) };
       },
     ],

@@ -9,7 +9,6 @@ import {
   CONFIG,
   CONTINUE_REPLY,
   type CaptureSetting,
-  DONE_GATE,
   type Fixture,
   IMPLEMENTED,
   PNG,
@@ -29,7 +28,7 @@ import {
   judging,
   launchRecord,
   outputOf,
-  passCheck,
+  commitChange,
   prepare,
   recordedBase,
   rewriteLaunch,
@@ -48,18 +47,12 @@ const assertCapturePrompt = (stdin: string, base: string, how: string, logTail: 
     `CAPTURE_OUTPUT_BEGIN\n${logTail}\nCAPTURE_OUTPUT_END`,
     '["fake-capture"]',
     `git diff ${base}`,
-    `\`${DONE_GATE} check\``,
-    `\`${DONE_GATE} status\``,
+    "Commit the change in this worktree before you finish.",
   ]);
-
-const assertPlainContinuePrompt = (stdin: string, base: string): void => {
-  assertIncludesAll(stdin, ["does not print", "#42", "owner/repo", `git diff ${base}`, `\`${DONE_GATE} check\``, `\`${DONE_GATE} status\``]);
-  assert.ok(!stdin.includes("CAPTURE_OUTPUT_BEGIN"), stdin);
-};
 
 const CLEAN_REVIEWS: Script = { self: [{ reply: shaped("self-1") }], independent: [{ reply: shaped("ind-1") }] };
 
-const CONTINUED: Turn = { edit: true, check: true, reply: { session_id: "s-1", result: "continued", total_cost_usd: 0.4, duration_ms: 800 } };
+const CONTINUED: Turn = { edit: true, commit: true, reply: { session_id: "s-1", result: "continued", total_cost_usd: 0.4, duration_ms: 800 } };
 
 const UNCHANGED: Turn = { reply: { session_id: "s-1", result: "nothing to change", total_cost_usd: 0.25, duration_ms: 900 } };
 
@@ -94,7 +87,7 @@ const continuePromptsOf = (f: Fixture): string[] =>
   readdirSync(f.logs)
     .filter((name) => name.startsWith("prompt-"))
     .map((name) => readFileSync(join(f.logs, name), "utf8"))
-    .filter((text) => text.includes("does not print") || text.includes("CAPTURE_OUTPUT_BEGIN"));
+    .filter((text) => text.includes("judged it not done") || text.includes("CAPTURE_OUTPUT_BEGIN"));
 
 function ranOk(f: Fixture): RunOut {
   const result = runLaunch(f);
@@ -125,7 +118,7 @@ test("after a repair, run captures again before the next review", () => {
     implement: [IMPLEMENTED],
     self: [REJECTED.self as Turn, { reply: judging("self-2", allStates("fixed")) }],
     independent: [REJECTED.independent as Turn, { reply: judging("ind-2", allStates("fixed")) }],
-    repair: [{ edit: true, check: true, reply: { session_id: "s-1", result: "repaired", total_cost_usd: 0.25, duration_ms: 900 } }],
+    repair: [{ edit: true, commit: true, reply: { session_id: "s-1", result: "repaired", total_cost_usd: 0.25, duration_ms: 900 } }],
   });
   const out = ranOk(f);
   assert.deepEqual(actionsOf(out), ["implement", "capture", "review", "repair", "capture", "review"]);
@@ -174,20 +167,6 @@ test("after run stopped with capture-failed, a capture called directly that pass
   assert.equal(out.verdict, "accepted");
 });
 
-test("when the check fails after the media are installed, run continues with the plain continue prompt, captures again, and reviews", () => {
-  const check = "[ ! -e media/list.png ] || grep -q '^continue ' README.md";
-  const f = capturedFixture({ check }, WRITE_PNG);
-  recordingRounds(f, { implement: [IMPLEMENTED], continue: [CONTINUED], ...CLEAN_REVIEWS });
-  const out = ranOk(f);
-  assert.deepEqual(actionsOf(out), ["implement", "capture", "continue", "capture", "review"]);
-  assert.equal(out.steps[1].reason, "not-done");
-  const prompts = continuePromptsOf(f);
-  assert.equal(prompts.length, 1);
-  assertPlainContinuePrompt(prompts[0], recordedBase(f));
-  const [continued] = continuesOf(f);
-  assert.ok(!Object.hasOwn(continued, "capture"), JSON.stringify(continued));
-});
-
 for (const [reason, body] of [
   ["capture-unavailable", "exit 78\n"],
   ["invalid-capture", "exit 0\n"],
@@ -214,11 +193,11 @@ test("continue on a done worktree whose last capture failed on the current tree 
   assert.deepEqual(Object.keys(continuesOf(f)[0]), ["round", "session_id", "tree", "changed", "capture", "done", "reply", "at"]);
 });
 
-test("continue on a worktree changed and checked after a failed capture stops with nothing-to-continue and starts no claude", () => {
+test("continue on a worktree changed and committed after a failed capture stops with nothing-to-continue and starts no claude", () => {
   const f = capturing({}, ALWAYS_FAIL);
   assertStopped(captureAt(f), "capture-failed");
   writeFileSync(join(worktreeOf(f), "README.md"), "fixed after the capture\n");
-  passCheck(f);
+  commitChange(f);
   fakeContinuer(f, CONTINUE_REPLY);
   assertStopped(continueWork(f), "nothing-to-continue");
   assert.ok(!existsSync(join(f.logs, "continue-calls")));

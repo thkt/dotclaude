@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import { endGroup } from "./claude-child.ts";
-import { agreedIssueOf, baseConfigOf, commitOntoOf, DONE_GATE, finishedSessionOf, gateStatusOf, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, notImplemented, notPrepared, objectOf, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, baseConfigOf, commitOntoOf, finishedSessionOf, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, notImplemented, notPrepared, objectOf, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { commitMessageOf } from "./prompts.ts";
 
 interface CaptureState {
@@ -209,12 +209,6 @@ interface Shooting {
   timeoutMs: number;
 }
 
-const failedCheckTail = async (worktree: string): Promise<string | null> => {
-  const checked = await runInGroup([process.execPath, DONE_GATE, "check"], worktree, null);
-  if ("error" in checked) return checked.error;
-  return checked.code === 0 ? null : logTailOf(checked.text);
-};
-
 const commitArgsOf = (worktree: string, launch: Launch, stored: Record<string, unknown>): string[] | Problem => {
   const head = runQuiet("git", ["rev-parse", "HEAD"], worktree);
   if (head.status !== 0) return { reason: "commit-failed", detail: outputOf(head) };
@@ -260,11 +254,6 @@ const settleShot = async (shot: Shot, { worktree, root, launchPath, launch, stor
   if (installed === tree) return { action: "capture", ok: true, decision, tree, n, output, files, installed };
   const uncommitted = commitMedia(worktree, launch, stored);
   if (uncommitted !== null) return stopped("capture", uncommitted.reason, uncommitted.detail, { tree, n, output, files, installed });
-  const logTail = await failedCheckTail(worktree);
-  if (logTail !== null) {
-    const detail = "done_gate.ts check did not pass after the media were installed.";
-    return stopped("capture", "not-done", detail, { tree, n, output, files, installed, log_tail: logTail });
-  }
   return { action: "capture", ok: true, decision, tree, n, output, files, installed };
 };
 
@@ -276,8 +265,8 @@ export const capture = async ({ worktree }: WorktreeCall): Promise<Result> => {
   if (prepared === null) return stop("not-prepared", notPrepared(worktree));
   const { gate, launchPath, stored, launch } = prepared;
   if (finishedSessionOf(stored) === null) return stop("not-implemented", notImplemented(worktree, stored));
-  const status = gateStatusOf(worktree);
-  if (status.status !== 0) return stop("not-done", notDoneOf(status));
+  const notDone = notDoneOf(worktree, stored, launch);
+  if (notDone !== null) return stop(notDone.reason, notDone.detail);
   const config = captureConfigOf(worktree, launch.base);
   if (config === null) return { action: "capture", ok: true, decision: "not_configured" };
   if ("reason" in config) return stop(config.reason, config.detail);

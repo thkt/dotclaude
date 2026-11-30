@@ -4,11 +4,10 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  DONE_GATE,
   type Fixture,
   fixture,
   fakeGh,
-  PASS_CHECK,
+  COMMIT_CHANGE,
   run,
   outputOf,
   assertStopped,
@@ -32,7 +31,7 @@ import {
 } from "./_launch-fixture.ts";
 
 const assertRereadPrompt = (stdin: string, base: string): void => {
-  assertIncludesAll(stdin, ["changed after you last read it", "#42", "owner/repo", `git diff ${base}`, `\`${DONE_GATE} check\``, `\`${DONE_GATE} status\``]);
+  assertIncludesAll(stdin, ["changed after you last read it", "#42", "owner/repo", `git diff ${base}`, "Commit the change in this worktree before you finish."]);
   assertIssueInPrompt(stdin, CHANGED_BODY);
 };
 
@@ -41,7 +40,7 @@ const rereadCalls = (f: Fixture): number =>
 
 test("reread after agree resumes the implement session without a fork in the worktree and passes the full prompt on stdin", () => {
   const f = agreedAfterChange();
-  fakeRereader(f, PASS_CHECK + REREAD_REPLY);
+  fakeRereader(f, COMMIT_CHANGE + REREAD_REPLY);
   const result = reread(f);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(f.logs, "reread-cwd"), "utf8").trim(), realpathSync(worktreeOf(f)));
@@ -56,7 +55,7 @@ test("reread after agree resumes the implement session without a fork in the wor
 test("reread gives claude the base commit that launch.json records, not HEAD or origin's main", () => {
   const f = agreedAfterChange();
   const base = moveBaseToParent(f);
-  fakeRereader(f, PASS_CHECK + REREAD_REPLY);
+  fakeRereader(f, COMMIT_CHANGE + REREAD_REPLY);
   assert.equal(reread(f).status, 0);
   assertRereadPrompt(readFileSync(join(f.logs, "reread-stdin"), "utf8"), base);
 });
@@ -70,7 +69,7 @@ test("reread passes --model to claude", () => {
 
 test("reread appends round 1 to rereads and reports it, with changed true when the child edits and false when it does not", () => {
   const cases: [string, string, boolean][] = [
-    ["edits", EDIT_FILE + PASS_CHECK + REREAD_REPLY, true],
+    ["edits", EDIT_FILE + COMMIT_CHANGE + REREAD_REPLY, true],
     ["no edit", REREAD_REPLY, false],
   ];
   for (const [label, body, changed] of cases) {

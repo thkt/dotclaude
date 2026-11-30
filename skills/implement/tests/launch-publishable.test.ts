@@ -5,12 +5,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  DONE_GATE,
+  commitChange,
+  recordedBase,
   ISSUE,
   ISSUE_REPLY,
   REPO_REPLY,
   remotesOf,
-  isolatedEnv,
   git,
   type Fixture,
   fixture,
@@ -32,7 +32,7 @@ import {
   runLaunch,
   CHANGED_BODY,
   launchFile,
-  gateDisabled,
+  indexBroken,
   holdersOf,
   BRANCH,
   publishable,
@@ -53,9 +53,6 @@ import {
   recordedNoPrDetail,
   sha256,
 } from "./_launch-fixture.ts";
-
-const commitMismatchDetail = (f: Fixture): string =>
-  `HEAD of ${worktreeOf(f)} is not one commit on top of ${launchRecord(worktreeOf(f)).base} that holds the reviewed tree ${lastReview(f).tree}. Commit the reviewed working tree as one commit, and nothing else.`;
 
 const notAcceptedDetail = (f: Fixture, action: string): string =>
   `run would call ${action} next for ${worktreeOf(f)}, so the current working tree has no accepted review against the agreed Issue. Call run first.`;
@@ -108,11 +105,10 @@ test("publishable on a worktree whose first review left a required finding stops
   assert.equal(out.detail, notAcceptedDetail(f, "repair"));
 });
 
-test("publishable on an accepted worktree edited and checked after the review stops with not-accepted naming review", () => {
+test("publishable on an accepted worktree edited and committed after the review stops with not-accepted naming review", () => {
   const f = acceptedWithChanges();
   writeFileSync(join(worktreeOf(f), "README.md"), "edited after the review\n");
-  const check = spawnSync(process.execPath, [DONE_GATE, "check"], { cwd: worktreeOf(f), env: isolatedEnv(), encoding: "utf8" });
-  assert.equal(check.status, 0, check.stderr);
+  commitChange(f);
   const out = assertStopped(publishable(f), "not-accepted");
   assert.equal(out.detail, notAcceptedDetail(f, "review"));
 });
@@ -130,35 +126,36 @@ test("publishable on a directory prepare did not set up stops with not-prepared"
   assert.equal(out.action, "publishable");
 });
 
-test("publishable on a committed worktree stops with not-done after the gate is disabled", () => {
+test("publishable on a committed worktree stops with not-done when git cannot read the worktree", () => {
   const f = committed();
-  gateDisabled(f);
+  indexBroken(f);
   const out = assertStopped(publishable(f), "not-done");
-  assert.ok(String(out.detail).startsWith("done_gate.ts status is not done: "), String(out.detail));
+  assert.ok(String(out.detail).startsWith(`git could not read the state of the worktree ${worktreeOf(f)}: `), String(out.detail));
 });
 
-test("publishable on an accepted worktree with nothing committed stops with commit-mismatch", () => {
+test("publishable on an accepted worktree with nothing committed stops with not-done", () => {
   const f = acceptedWithChanges();
-  const out = assertStopped(publishable(f), "commit-mismatch");
-  assert.equal(out.detail, commitMismatchDetail(f));
+  git(worktreeOf(f), "reset", "-q", "--soft", recordedBase(f));
+  const out = assertStopped(publishable(f), "not-done");
+  assert.match(String(out.detail), /^The worktree .* has uncommitted changes: /);
 });
 
-test("publishable stops with commit-mismatch when only one changed file is committed", () => {
+test("publishable stops with not-done when only one changed file is committed", () => {
   const f = acceptedWithChanges();
-  git(worktreeOf(f), "add", "NEW.md");
-  git(worktreeOf(f), "commit", "-q", "-m", "one file");
-  const out = assertStopped(publishable(f), "commit-mismatch");
-  assert.equal(out.detail, commitMismatchDetail(f));
+  git(worktreeOf(f), "reset", "-q", "--soft", recordedBase(f));
+  git(worktreeOf(f), "commit", "-q", "-m", "one file", "--", "NEW.md");
+  const out = assertStopped(publishable(f), "not-done");
+  assert.match(String(out.detail), /^The worktree .* has uncommitted changes: /);
 });
 
-test("publishable stops with commit-mismatch when the reviewed change is split into two commits", () => {
+test("publishable stops with not-done when the reviewed change is split into two commits", () => {
   const f = acceptedWithChanges();
-  git(worktreeOf(f), "add", "NEW.md");
-  git(worktreeOf(f), "commit", "-q", "-m", "first");
-  git(worktreeOf(f), "add", "-A");
-  git(worktreeOf(f), "commit", "-q", "-m", "second");
+  git(worktreeOf(f), "reset", "-q", "--soft", recordedBase(f));
+  git(worktreeOf(f), "commit", "-q", "-m", "first", "--", "NEW.md");
+  git(worktreeOf(f), "commit", "-q", "-am", "second");
   assert.equal(git(worktreeOf(f), "rev-parse", "HEAD^{tree}"), lastReview(f).tree);
-  assertStopped(publishable(f), "commit-mismatch");
+  const out = assertStopped(publishable(f), "not-done");
+  assert.match(String(out.detail), /^HEAD of the worktree /);
 });
 
 test("publishable stops with no-config when the base commit has no .dotagents.json", () => {
@@ -289,9 +286,6 @@ test("publishable lists the open pull requests of the repository whose head is t
 const unreadablePublicationsDetail = (f: Fixture): string =>
   `The last entry of publications in ${launchPathOf(f)} lacks a commit, a positive integer number, or a url. launch.ts does not repair it.`;
 
-const stackedCommitMismatchDetail = (f: Fixture, published: string): string =>
-  `HEAD of ${worktreeOf(f)} is neither the published commit ${published} nor one commit on top of it, or it does not hold the reviewed tree ${lastReview(f).tree}. Commit the reviewed working tree as one commit on top of ${published}, and nothing else.`;
-
 const alreadyPublishedDetail = (f: Fixture, published: string): string =>
   `HEAD of ${worktreeOf(f)} is the commit ${published} that ${PR_URL} already has, and it holds the reviewed tree. There is nothing to push.`;
 
@@ -361,7 +355,7 @@ test("publishable succeeds as a first publication with the twelve fields when pu
   }
 });
 
-test("publishable and published stop with commit-mismatch and the first-publication detail when no publication is recorded and HEAD is a merge commit whose first parent is the base", () => {
+test("publishable and published stop with not-done when no publication is recorded and HEAD is a merge commit whose first parent is the base", () => {
   const f = committed();
   const worktree = worktreeOf(f);
   const base = String(launchRecord(worktree).base);
@@ -369,26 +363,27 @@ test("publishable and published stop with commit-mismatch and the first-publicat
   const merge = git(worktree, "commit-tree", String(lastReview(f).tree), "-p", base, "-p", other, "-m", "merge");
   git(worktree, "reset", "-q", "--soft", merge);
   assert.equal(git(worktree, "rev-parse", "HEAD^"), base);
-  for (const out of assertBothStop(f, "commit-mismatch")) assert.equal(out.detail, commitMismatchDetail(f));
+  for (const out of assertBothStop(f, "not-done")) assert.match(String(out.detail), /^HEAD of the worktree /);
 });
 
-test("publishable and published stop with commit-mismatch and the published-commit detail when HEAD is the published commit and the reviewed change is not committed", () => {
+test("publishable and published stop with not-done when HEAD is the published commit and the reviewed change is not committed", () => {
   const f = publishedOnce();
   const published = git(worktreeOf(f), "rev-parse", "HEAD");
   reviewedEdit(f, "reviewed but not committed\n");
-  for (const out of assertBothStop(f, "commit-mismatch")) assert.equal(out.detail, stackedCommitMismatchDetail(f, published));
+  git(worktreeOf(f), "reset", "-q", "--soft", published);
+  for (const out of assertBothStop(f, "not-done")) assert.match(String(out.detail), /^The worktree .* has uncommitted changes: /);
 });
 
-test("publishable and published stop with commit-mismatch when the parent of HEAD is not the published commit", () => {
+test("publishable and published stop with not-done when the parent of HEAD is not the published commit", () => {
   const f = publishedOnce();
   const recorded = git(f.origin, "rev-parse", "main~1");
   assert.notEqual(recorded, git(worktreeOf(f), "rev-parse", "HEAD"));
   assert.notEqual(recorded, git(worktreeOf(f), "rev-parse", "HEAD^"));
   rewriteLaunch(f, (stored) => ({ ...stored, publications: [{ ...publicationsOf(f)[0], commit: recorded }] }));
-  for (const out of assertBothStop(f, "commit-mismatch")) assert.equal(out.detail, stackedCommitMismatchDetail(f, recorded));
+  for (const out of assertBothStop(f, "not-done")) assert.match(String(out.detail), new RegExp(`neither the commit to stack the change on \\(${recorded}\\)`));
 });
 
-test("publishable and published stop with commit-mismatch when HEAD is a merge commit whose first parent is the published commit", () => {
+test("publishable and published stop with not-done when HEAD is a merge commit whose first parent is the published commit", () => {
   const f = publishedOnce();
   const worktree = worktreeOf(f);
   const published = git(worktree, "rev-parse", "HEAD");
@@ -397,7 +392,7 @@ test("publishable and published stop with commit-mismatch when HEAD is a merge c
   git(worktree, "add", "-A");
   git(worktree, "reset", "-q", "--soft", merge);
   assert.equal(git(worktree, "rev-parse", "HEAD^{tree}"), lastReview(f).tree);
-  for (const out of assertBothStop(f, "commit-mismatch")) assert.equal(out.detail, stackedCommitMismatchDetail(f, published));
+  for (const out of assertBothStop(f, "not-done")) assert.match(String(out.detail), new RegExp(`neither the commit to stack the change on \\(${published}\\)`));
 });
 
 test("publishable on the published commit right after published succeeds stops with already-published", () => {
