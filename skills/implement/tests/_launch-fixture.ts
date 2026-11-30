@@ -1164,7 +1164,6 @@ function buildWithMedia(setting: CaptureSetting = {}, body?: string): Fixture {
   const f = body === undefined ? capturing(setting) : capturing(setting, body);
   writeFileSync(join(f.logs, "clip.mp4"), MP4);
   capturedAndReviewed(f);
-  commitAll(f, "reviewed change with media");
   return f;
 }
 

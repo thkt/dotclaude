@@ -11,6 +11,9 @@ import {
   CONFIG,
   COUNT_CHECK,
   FAKE,
+  FEATURE_TITLE,
+  ISSUE,
+  ISSUE_REPLY,
   PNG,
   REJECTED,
   type Fixture,
@@ -25,6 +28,7 @@ import {
   capturing,
   fakeCapture,
   fakeClaude,
+  fakeGh,
   fakeReviewer,
   fixture,
   gateStatus,
@@ -113,6 +117,18 @@ function committedInWorktree(f: Fixture, path: string, content: string | Buffer)
 
 const listingOf = (f: Fixture, dir: string): string[] => readdirSync(join(worktreeOf(f), dir)).sort();
 
+const headOf = (f: Fixture): string => git(worktreeOf(f), "rev-parse", "HEAD");
+
+const subjectOf = (f: Fixture): string => git(worktreeOf(f), "log", "-1", "--format=%s");
+
+const porcelainOf = (f: Fixture): string => git(worktreeOf(f), "status", "--porcelain");
+
+function refusingCommits(f: Fixture): void {
+  const hook = join(f.repo, ".git", "hooks", "pre-commit");
+  mkdirSync(dirname(hook), { recursive: true });
+  writeFileSync(hook, "#!/bin/sh\necho pre-commit refused the media\necho second line\nexit 1\n", { mode: 0o755 });
+}
+
 const CHECK_FAILS_WITH_MEDIA = `${COUNT_CHECK}\n[ ! -e media/list.png ]`;
 
 test("capture stops before starting the command and keeps launch.json when the session has not finished, the check has not passed, or the base has no capture setting", () => {
@@ -145,12 +161,14 @@ test("capture stops before starting the command and keeps launch.json when the s
   assert.equal(callCount(f), 0);
 });
 
-test("capture with a null capture setting succeeds with three fields, keeps launch.json, and creates no output directory", () => {
+test("capture with a null capture setting succeeds with three fields, keeps launch.json and HEAD, and creates no output directory", () => {
   const f = implemented();
   const text = launchFile(f);
+  const head = headOf(f);
   const out = succeeded(f);
   assert.deepEqual(out, { action: "capture", ok: true, decision: "not_configured" });
   assert.equal(launchFile(f), text);
+  assert.equal(headOf(f), head);
   assert.ok(!existsSync(outputPathOf(f, 1)));
 });
 
@@ -655,4 +673,80 @@ test("a passed capture without installed is not the last passed capture, so a .m
     return { ...stored, captures };
   });
   unchangedDecision(f, "not_required");
+});
+
+test("when the install changes the tree and HEAD is a commit on the base, capture amends HEAD so its parent stays the base and its tree is the installed tree", () => {
+  const f = capturing();
+  committedInWorktree(f, "media/old.png", PNG);
+  const out = succeeded(f);
+  assert.notEqual(out.installed, out.tree);
+  assert.equal(git(worktreeOf(f), "rev-parse", "HEAD^"), recordedBase(f));
+  assert.equal(git(worktreeOf(f), "rev-parse", "HEAD^{tree}"), out.installed);
+  assert.equal(subjectOf(f), "add media/old.png");
+  assert.equal(porcelainOf(f), "");
+});
+
+test("when the install changes the tree and HEAD is the base, capture adds one commit titled with the Issue title and number", () => {
+  const f = capturing();
+  assert.equal(headOf(f), recordedBase(f));
+  const out = succeeded(f);
+  assert.equal(git(worktreeOf(f), "rev-parse", "HEAD^"), recordedBase(f));
+  assert.equal(git(worktreeOf(f), "rev-parse", "HEAD^{tree}"), out.installed);
+  assert.equal(subjectOf(f), `${FEATURE_TITLE} (#${ISSUE})`);
+  assert.equal(porcelainOf(f), "");
+  const status = gateStatus(worktreeOf(f));
+  assert.equal(status.status, 0, `${status.stdout}${status.stderr}`);
+});
+
+test("when the install leaves the tree unchanged, capture commits nothing and HEAD stays", () => {
+  const f = capturing();
+  committedInWorktree(f, "media/list.png", PNG);
+  const head = headOf(f);
+  const out = succeeded(f);
+  assert.equal(out.installed, out.tree);
+  assert.equal(headOf(f), head);
+});
+
+test("a commit refused by a hook stops with commit-failed and the git output on one line, keeps the passed record and HEAD, and runs no check", () => {
+  const f = capturing();
+  refusingCommits(f);
+  const head = headOf(f);
+  const before = checkCount(f);
+  const out = assertStopped(captureAt(f), "commit-failed");
+  assert.deepEqual(Object.keys(out), ["action", "ok", "tree", "n", "output", "files", "installed", "reason", "detail"]);
+  assert.ok(String(out.detail).includes("pre-commit refused the media second line"), String(out.detail));
+  assert.ok(!String(out.detail).includes("\n"), String(out.detail));
+  const [record] = capturesOf(f);
+  assert.equal(record.outcome, "passed");
+  assert.equal(record.installed, out.installed);
+  assert.equal(headOf(f), head);
+  assert.equal(checkCount(f) - before, 0);
+});
+
+for (const [reason, reply] of [
+  ["issue-unreadable", null],
+  ["requirements-changed", { ...ISSUE_REPLY, body: "changed after the agreement" }],
+] as const) {
+  test(`when the Issue title is needed for the commit and the Issue gives ${reason}, capture stops with ${reason}, keeps the passed record, and commits nothing`, () => {
+    const f = capturing();
+    fakeGh(f, reply);
+    const head = headOf(f);
+    const before = checkCount(f);
+    const out = assertStopped(captureAt(f), reason);
+    const [record] = capturesOf(f);
+    assert.equal(record.outcome, "passed");
+    assert.equal(record.installed, out.installed);
+    assert.equal(headOf(f), head);
+    assert.notEqual(porcelainOf(f), "");
+    assert.equal(checkCount(f) - before, 0);
+  });
+}
+
+test("when HEAD is a commit on the base, capture amends without reading the Issue", () => {
+  const f = capturing();
+  committedInWorktree(f, "src.ts", "change\n");
+  fakeGh(f, null);
+  succeeded(f);
+  assert.equal(subjectOf(f), "add src.ts");
+  assert.equal(git(worktreeOf(f), "rev-parse", "HEAD^"), recordedBase(f));
 });

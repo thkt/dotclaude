@@ -51,6 +51,7 @@
 | --- | --- |
 | `capture-unavailable` `capture-timeout` | 撮影の環境の問題である。sandbox の外で呼んでいること、browser が入っていることを確かめて、`run` を呼び直す。`detail` が、adapter の directory がないと述べる場合と、制限時間を変える場合は、人が決める |
 | `capture-failed` | `run` が返した場合は、撮影が落ち、実装の session が何も変えなかった。`launch.json` の `captures` の末尾の `log_tail` を人に示す。`capture` を直に呼ぶかは、人が決める。`capture` が返した場合は、`run` を呼ぶ。`run` が、実装の session に直させる |
+| `commit-failed` | 撮影の後に、media を commit できなかった。`detail` の git の出力を人に示す。原因を直した後に `run` を呼ぶ。`run` が、実装の session に commit させる |
 | `source-changed` | 撮影の command が、worktree に file を書いた。`run` を呼ばない。書かれた file をどうするかは、人が決める |
 | `capture-media-ignored` `invalid-capture` | 撮影の定義か、`.dotagents.json` の `capture` が、決まりに合わない。`detail` を人に示す。設定を変えるかは、人が決める |
 

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { git, LAUNCH_FILE, treeHash } from "../../../hooks/_lib/gate_record.ts";
 import { type ChildOutcome, type ChildRun, GIVE_REPLY, runClaudeOnce } from "./claude-child.ts";
-import { agreedIssueOf, ASSESSED, digestOf, DONE_GATE, finishedSessionOf, gateAt, gateStatusOf, holding, implementStateOf, type Launch, listOf, nonEmpty, notDoneOf, notImplemented, notPrepared, objectOf, oneLine, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, stopped, viewIssue, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, ASSESSED, commitOntoOf, digestOf, DONE_GATE, finishedSessionOf, gateAt, gateStatusOf, holding, implementStateOf, type Launch, listOf, nonEmpty, notDoneOf, notImplemented, notPrepared, objectOf, oneLine, outputOf, parseObject, type Prepared, preparedAt, type Problem, type Result, stopped, viewIssue, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { capturedParagraph, captureFailedPrompt, continuePrompt, earlierParagraph, INDEPENDENT_JUDGING_SCHEMA, INDEPENDENT_REVIEW_SCHEMA, independentOpening, type IssueText, JUDGE_EARLIER, JUDGING_SCHEMA, notCapturedParagraph, type CommitTarget, commitMessageOf, promptFor, PUBLISHED_FIELDS, repairPrompt, replyParagraph, rereadPrompt, resumePrompt, REVIEW_SCHEMA, REVIEW_TOOLS, reviewPrompt, ROLES, selfOpening, STATES } from "./prompts.ts";
 import { capture, type CaptureConfig, captureConfigOf, captureDecisionOf, captureStateOf, lastPassedOf } from "./capture.ts";
 
@@ -16,11 +16,10 @@ const agreedTextOf = (launch: Launch, worktree: string): IssueText | Problem => 
   return { title, body: typeof body === "string" ? body : "" };
 };
 
-const commitTargetOf = (stored: Record<string, unknown>, launch: Launch, { title }: IssueText): CommitTarget => {
-  const publications = listOf(stored, "publications");
-  const published = objectOf(publications[publications.length - 1])?.commit;
-  return { onto: nonEmpty(published) ? published : launch.base, message: commitMessageOf(launch.issue, title) };
-};
+const commitTargetOf = (stored: Record<string, unknown>, launch: Launch, { title }: IssueText): CommitTarget => ({
+  onto: commitOntoOf(stored, launch),
+  message: commitMessageOf(launch.issue, title),
+});
 
 const issueChange = (launch: Launch, worktree: string): Problem | null => {
   const agreed = agreedTextOf(launch, worktree);
