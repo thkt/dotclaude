@@ -2,12 +2,9 @@
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { type GateLocation, gateLocation, LAUNCH_FILE, readJson } from "../../../hooks/_lib/gate_record.ts";
 import { type Holding } from "./holders.ts";
-
-export const DONE_GATE = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "hooks", "lifecycle", "done_gate.ts");
 
 const DIGEST = /^[0-9a-f]{64}$/;
 

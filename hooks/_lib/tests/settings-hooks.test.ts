@@ -58,17 +58,8 @@ test("hookCommands returns an empty list when the event or its groups are not ar
   assert.deepEqual(hookCommands(withOneRealGroup, "PreToolUse"), ["a.ts"]);
 });
 
-test("settings.json registers exactly one Stop command, done_gate.ts stop", () => {
-  const commands = hookCommands(settings(), "Stop");
-  assert.deepEqual(commands, ["~/.claude/hooks/lifecycle/done_gate.ts stop"]);
-});
-
-test("settings.json registers exactly one PreToolUse command on matcher Bash, publish_gate.ts", () => {
-  const commands = hookCommands(settings(), "PreToolUse", "Bash");
-  assert.deepEqual(commands, ["~/.claude/hooks/pre-bash/publish_gate.ts"]);
-});
-
-test("settings.json permissions.allow lets a session run done_gate.ts without a prompt", () => {
-  const permissions = settings().permissions as { allow: string[] };
-  assert.ok(permissions.allow.includes("Bash(~/.claude/hooks/lifecycle/done_gate.ts *)"));
+test("settings.json registers no hook command under any event", () => {
+  const current = settings();
+  const events = Object.keys((current.hooks ?? {}) as Record<string, unknown>);
+  assert.deepEqual(events.flatMap((event) => hookCommands(current, event)), []);
 });

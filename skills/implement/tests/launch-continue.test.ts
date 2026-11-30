@@ -6,6 +6,8 @@ import test from "node:test";
 import {
   ISSUE_REPLY,
   type Fixture,
+  git,
+  commitFile,
   fixture,
   fakeGh,
   COMMIT_CHANGE,
@@ -139,6 +141,19 @@ test("continue on a worktree whose status is done stops with nothing-to-continue
     assert.equal(continueCalls(f), 0);
     assert.equal(launchFile(f), before);
   }
+});
+
+test("continue on a finished worktree with two commits on the base squashes them onto the base with the same tree and stops with nothing-to-continue before starting claude", () => {
+  const f = implemented();
+  const worktree = worktreeOf(f);
+  commitFile(worktree, "SECOND.md", "second commit\n");
+  assert.equal(git(worktree, "rev-list", "--count", `${baseOf(f)}..HEAD`), "2");
+  const tree = git(worktree, "rev-parse", "HEAD^{tree}");
+  fakeContinuer(f, COMMIT_CHANGE + CONTINUE_REPLY);
+  assertStopped(continueWork(f), "nothing-to-continue");
+  assert.equal(continueCalls(f), 0);
+  assert.equal(git(worktree, "rev-parse", "HEAD^"), baseOf(f));
+  assert.equal(git(worktree, "rev-parse", "HEAD^{tree}"), tree);
 });
 
 test("continue stops with not-prepared, not-implemented, worktree-unreadable, requirements-changed, issue-unreadable, or child-failed and leaves launch.json as it was", () => {

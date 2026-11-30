@@ -16,15 +16,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 export const SCRIPT = join(HERE, "..", "scripts", "launch.ts");
-
-export const DONE_GATE = resolve(HERE, "..", "..", "..", "hooks", "lifecycle", "done_gate.ts");
 
 export const ISSUE = 42;
 
@@ -274,7 +272,6 @@ export function run(f: Fixture, args: string[], env: Record<string, string> = {}
       PATH: `${f.bin}:${process.env.PATH}`,
       LOGS: f.logs,
       NODE: process.execPath,
-      DONE_GATE,
       ...env,
     }),
   });
@@ -309,10 +306,6 @@ export const launchPathOf = (f: Fixture): string =>
 export function launchRecord(worktree: string): Record<string, unknown> {
   const dir = git(worktree, "rev-parse", "--path-format=absolute", "--git-path", "agent-gate");
   return JSON.parse(readFileSync(join(dir, "launch.json"), "utf8"));
-}
-
-export function gateStatus(worktree: string): SpawnSyncReturns<string> {
-  return spawnSync(process.execPath, [DONE_GATE, "status"], { cwd: worktree, env: isolatedEnv(), encoding: "utf8" });
 }
 
 export const REVIEW_SCHEMA = {
@@ -650,7 +643,7 @@ export async function signalWhileClaudeWaits(f: Fixture, args: string[], signal:
   fakeHangingClaude(f);
   const child = spawn(SCRIPT, args, {
     stdio: ["ignore", "pipe", "pipe"],
-    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath, DONE_GATE }),
+    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath }),
   });
   let stdout = "";
   let stderr = "";
@@ -691,7 +684,7 @@ interface CommandSignalled {
 export async function signalWhileCommandWaits(f: Fixture, args: string[], pidFile: string, count: number): Promise<CommandSignalled> {
   const child = spawn(SCRIPT, args, {
     stdio: ["ignore", "pipe", "pipe"],
-    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath, DONE_GATE }),
+    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath }),
   });
   let stdout = "";
   child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -778,12 +771,6 @@ function buildUnfinished(): Fixture {
 }
 
 export const unfinished = reused("unfinished", buildUnfinished);
-
-export function gateDisabled(f: Fixture): void {
-  rmSync(join(git(worktreeOf(f), "rev-parse", "--path-format=absolute", "--git-path", "agent-gate"), "config.json"));
-  const status = gateStatus(worktreeOf(f));
-  assert.equal(status.status, 2, status.stderr);
-}
 
 export function indexBroken(f: Fixture): void {
   writeFileSync(git(worktreeOf(f), "rev-parse", "--path-format=absolute", "--git-path", "index"), "broken!");
@@ -881,7 +868,7 @@ interface Waiting {
 export async function startWaiting(f: Fixture, args: string[], claudes = 1): Promise<Waiting> {
   const child = spawn(SCRIPT, args, {
     stdio: ["ignore", "ignore", "pipe"],
-    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath, DONE_GATE }),
+    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath }),
   });
   let stderr = "";
   child.stderr?.setEncoding("utf8").on("data", (chunk: string) => {

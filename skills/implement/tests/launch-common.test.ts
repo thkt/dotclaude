@@ -69,15 +69,6 @@ test("--description replaces the words taken from the title in the branch name",
   assert.equal(outputOf(result).branch, `feat/${ISSUE}-a-b`);
 });
 
-test("--gate-mode enforce turns the gate on in enforce mode", () => {
-  const f = fixture();
-  const result = prepare(f, "--gate-mode", "enforce");
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(outputOf(result).gate_mode, "enforce");
-  const dir = git(worktreeOf(f), "rev-parse", "--path-format=absolute", "--git-path", "agent-gate");
-  assert.equal(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).mode, "enforce");
-});
-
 test("a call the script cannot read prints the usage and nothing on stdout, and exits 2", () => {
   const f = fixture();
   const calls = [

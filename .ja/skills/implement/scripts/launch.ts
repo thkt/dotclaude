@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
 /// <reference types="node" />
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { gateLocation, git, LAUNCH_FILE } from "../../../hooks/_lib/gate_record.ts";
 import { endAll } from "./claude-child.ts";
 import { type HolderStop, hold } from "./holders.ts";
 import { isMainModule } from "../../_lib/entry-point.ts";
-import { digestOf, DONE_GATE, gateAt, isCapture, isCommandArgv, isShellOrArgv, isUniqueNames, type Launch, nonEmpty, parseObject, type Problem, publishTargetProblem, remoteProblem, type Result, runQuiet, setHolding, stopped, viewIssue, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { digestOf, gateAt, isCapture, isCommandArgv, isShellOrArgv, isUniqueNames, type Launch, nonEmpty, parseObject, type Problem, publishTargetProblem, remoteProblem, type Result, runQuiet, setHolding, stopped, viewIssue, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { capture, endCapture } from "./capture.ts";
 import { agree, continueWork, implement, repair, reread, review, runFields, runRounds } from "./rounds.ts";
 import { body, publish, publishable, published } from "./publish.ts";
@@ -19,7 +19,7 @@ const DESCRIPTION = /^[a-z0-9]+(-[a-z0-9]+){1,3}$/;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
 const USAGE =
-  "usage: launch.ts prepare --repo <abs path> --issue <number> [--description <words>] [--gate-mode record|enforce]\n" +
+  "usage: launch.ts prepare --repo <abs path> --issue <number> [--description <words>]\n" +
   "       launch.ts implement --worktree <abs path> [--model <name>] [--effort <level>] [--fresh]\n" +
   "       launch.ts review --worktree <abs path> [--model <name>] [--effort <level>]\n" +
   "       launch.ts repair --worktree <abs path> [--model <name>] [--effort <level>]\n" +
@@ -115,7 +115,6 @@ interface PrepareCall {
   repo: string;
   issue: number;
   description: string | undefined;
-  gateMode: string;
 }
 
 interface Plan {
@@ -128,19 +127,17 @@ interface Plan {
 }
 
 const prepareCall = (argv: string[]): PrepareCall | null => {
-  const flags = readFlags(argv, ["--repo", "--issue", "--description", "--gate-mode"]);
+  const flags = readFlags(argv, ["--repo", "--issue", "--description"]);
   if (flags === null) return null;
   const call = {
     repo: flags["--repo"] ?? "",
     issue: Number(flags["--issue"]),
     description: flags["--description"],
-    gateMode: flags["--gate-mode"] ?? "record",
   };
   const fits =
     isAbsolute(call.repo) &&
     /^[1-9]\d*$/.test(flags["--issue"] ?? "") &&
-    (call.description === undefined || DESCRIPTION.test(call.description)) &&
-    (call.gateMode === "record" || call.gateMode === "enforce");
+    (call.description === undefined || DESCRIPTION.test(call.description));
   return fits ? call : null;
 };
 
@@ -213,17 +210,17 @@ const prepare = (argv: string[]): Result | null => {
   if ("ok" in plan) return plan;
   const base = createWorktree(call, plan);
   if (typeof base !== "string") return base;
-  const { issue, gateMode } = call;
+  const { issue } = call;
   const { repository, branch, worktree, issueDigest } = plan;
   const kept = `The worktree ${worktree} and the branch ${branch} are left in place.`;
   const setupFailure = runSetup(worktree);
   if (setupFailure !== null) return prepareStop(issue, "setup-failed", `${setupFailure}. ${kept}`);
-  const gateOn = runShown(process.execPath, [DONE_GATE, "on", "--mode", gateMode], worktree);
-  const gate = gateOn.status === 0 ? gateLocation(worktree) : null;
-  if (gate === null) return prepareStop(issue, "gate-failed", `done_gate.ts on --mode ${gateMode} ${exitOf(gateOn)}. ${kept}`);
+  const gate = gateLocation(worktree);
+  if (gate === null) return prepareStop(issue, "worktree-failed", `git could not locate the record directory of ${worktree}. ${kept}`);
+  mkdirSync(gate.dir, { recursive: true });
   const launch: Launch = { issue, repository, branch, base, issue_digest: issueDigest };
   writeLaunch(join(gate.dir, LAUNCH_FILE), launch);
-  return { action: "prepare", ok: true, issue, branch, worktree, base, gate_mode: gateMode };
+  return { action: "prepare", ok: true, issue, branch, worktree, base };
 };
 
 const CHILD_FLAGS = ["--worktree", "--model", "--effort"];

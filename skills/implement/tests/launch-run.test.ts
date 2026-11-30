@@ -58,7 +58,6 @@ import {
   agreedAfterChange,
   accepted,
   unfinished,
-  gateDisabled,
   NO_SESSION,
   FINISHED,
   fakeImplementer,
@@ -609,18 +608,6 @@ test("run on an accepted worktree edited outside run without a commit starts wit
   const result = runLaunch(f);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(runOut(result).steps[0].action, "continue");
-});
-
-test("run on an accepted worktree with an unchanged tree completes without starting claude after the gate is disabled", () => {
-  const f = accepted();
-  gateDisabled(f);
-  fakeRounds(f, { continue: [CONTINUED] });
-  const result = runLaunch(f);
-  assert.equal(result.status, 0, result.stderr);
-  const out = runOut(result);
-  assert.equal(out.ok, true);
-  assert.deepEqual(out.steps, []);
-  assert.deepEqual(roundCalls(f), []);
 });
 
 test("run after agree on a worktree whose change is not committed starts with reread and does not continue", () => {
