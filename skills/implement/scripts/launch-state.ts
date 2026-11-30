@@ -58,10 +58,6 @@ export const listOf = (stored: Record<string, unknown>, name: string): unknown[]
 
 export const writeLaunch = (path: string, value: unknown): void => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 
-export const gateStatusOf = (worktree: string): SpawnSyncReturns<string> => runQuiet(process.execPath, [DONE_GATE, "status"], worktree);
-
-export const notDoneOf = (status: SpawnSyncReturns<string>): string => `done_gate.ts status is not done: ${outputOf(status)}`;
-
 export const gateAt = (worktree: string): GateLocation | null => (existsSync(worktree) ? gateLocation(worktree) : null);
 
 export const baseConfigOf = (worktree: string, base: string): Record<string, unknown> | null => {
@@ -108,10 +104,67 @@ export const agreedIssueOf = ({ issue, repository, issue_digest }: Launch, workt
   return { reason: "requirements-changed", detail };
 };
 
-export const commitOntoOf = (stored: Record<string, unknown>, { base }: Launch): string => {
+const publishedCommitOf = (stored: Record<string, unknown>): string | null => {
   const publications = listOf(stored, "publications");
   const published = objectOf(publications[publications.length - 1])?.commit;
-  return nonEmpty(published) ? published : base;
+  return nonEmpty(published) ? published : null;
+};
+
+export const commitOntoOf = (stored: Record<string, unknown>, { base }: Launch): string => publishedCommitOf(stored) ?? base;
+
+export interface HeadShape {
+  head: string;
+  parents: string[];
+}
+
+export const headShapeOf = (worktree: string): HeadShape | string => {
+  const listed = runQuiet("git", ["rev-list", "--parents", "-n", "1", "HEAD"], worktree);
+  if (listed.status !== 0) return outputOf(listed);
+  const [head, ...parents] = listed.stdout.trim().split(/\s+/);
+  return nonEmpty(head) ? { head, parents } : `git rev-list printed no commit for HEAD: ${outputOf(listed)}`;
+};
+
+export const isStackedOn = ({ head, parents }: HeadShape, onto: string): boolean => head === onto || (parents.length === 1 && parents[0] === onto);
+
+export const uncommittedOf = (worktree: string): string | { unreadable: string } => {
+  const status = runQuiet("git", ["status", "--porcelain"], worktree);
+  if (status.status !== 0) return { unreadable: outputOf(status) };
+  return status.stdout.trim();
+};
+
+export type WorktreeState = { done: true } | { done: false; unreadable: boolean; detail: string };
+
+const unreadableOf = (worktree: string, output: string): WorktreeState => ({
+  done: false,
+  unreadable: true,
+  detail: `git could not read the state of the worktree ${worktree}: ${output}`,
+});
+
+export const worktreeStateOf = (worktree: string, stored: Record<string, unknown>, launch: Launch): WorktreeState => {
+  const uncommitted = uncommittedOf(worktree);
+  if (typeof uncommitted !== "string") return unreadableOf(worktree, uncommitted.unreadable);
+  if (uncommitted !== "") {
+    const short = runQuiet("git", ["status", "--short"], worktree);
+    const shown = short.status === 0 ? oneLine(short.stdout) : oneLine(uncommitted);
+    return { done: false, unreadable: false, detail: `The worktree ${worktree} has uncommitted changes: ${shown}` };
+  }
+  const shape = headShapeOf(worktree);
+  if (typeof shape === "string") return unreadableOf(worktree, shape);
+  const published = publishedCommitOf(stored);
+  const onto = published ?? launch.base;
+  const { head, parents } = shape;
+  if (parents.length === 1 && parents[0] === onto) return { done: true };
+  if (published !== null && head === published) return { done: true };
+  const detail =
+    head === onto
+      ? `HEAD of the worktree ${worktree} is ${head}, the commit to stack the change on, so the change is not committed.`
+      : `HEAD of the worktree ${worktree} is ${head}, which is neither the commit to stack the change on (${onto}) nor a single commit on top of it.`;
+  return { done: false, unreadable: false, detail };
+};
+
+export const notDoneOf = (worktree: string, stored: Record<string, unknown>, launch: Launch): Problem | null => {
+  const state = worktreeStateOf(worktree, stored, launch);
+  return state.done ? null : { reason: "not-done", detail: state.detail };
 };
 
 const REMOTE_LINE = /^(\S+)\s+(\S+)\s+\((fetch|push)\)$/;

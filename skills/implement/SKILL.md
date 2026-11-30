@@ -8,7 +8,7 @@ argument-hint: "[issue number or URL] [--no-publish]"
 
 # /implement - From an agreed Issue to a PR
 
-Carry the Issue that `/scoping` brought to agreement with `launch.ts`. In an isolated worktree, `launch.ts` repeats implementation, the check, the capture, two reviews, and repair until the review accepts. The session running this skill is called the AI in charge. The AI in charge owns the check before launch, the commit of the accepted change, publication, the CI check, and the switch to ready.
+Carry the Issue that `/scoping` brought to agreement with `launch.ts`. In an isolated worktree, `launch.ts` repeats implementation, the capture, two reviews, and repair until the review accepts. The session running this skill is called the AI in charge. The AI in charge owns the check before launch, the commit of the accepted change, publication, the CI check, and the switch to ready.
 
 `$ARGUMENTS` is an Issue number or URL. With `--no-publish`, stop in Phase 3 without committing or publishing. When the target Issue cannot be identified, confirm with AskUserQuestion. The target repo is the current repository. When it turns out that the requirements need to change, stop and return to `/scoping`. Do not re-ask permission for each piece of work within the agreed scope.
 
@@ -26,7 +26,7 @@ Investigate the facts you can confirm, and ask early about facts only the user k
 
 ## Phase 2: Implementation and review
 
-The sessions `launch.ts` starts run only the commands the user's own permission rules allow. When the rules do not allow the check's commands, the implementation session cannot pass the check, and `run` stops with `not-done`.
+The sessions `launch.ts` starts run only the commands the user's own permission rules allow. `launch.ts` runs no verification command. The pre-commit hook of the target repo and the CI after publication verify the change. When the implementation session cannot commit the change, `run` stops with `not-done`.
 
 1. Call `launch.ts prepare --repo "<absolute path>" --issue <number>`. When the Issue title has fewer than two English words, add `--description <two to four lowercase English words joined with ->`. Note the output's `worktree` and `branch`. The worktree is `.claude/worktrees/implement-<number>` of the target repo.
 2. Call `launch.ts run --worktree "<worktree>" > "<result file>"` in the background. Set `run_in_background: true` and the timeout at 7200000. `run` writes the result JSON to stdout in one line, and a line per step to stderr.

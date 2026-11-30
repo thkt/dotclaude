@@ -8,7 +8,7 @@ argument-hint: "[issue number or URL] [--no-publish]"
 
 # /implement - 合意済み Issue から PR 作成
 
-`/scoping` が合意させた Issue を、`launch.ts` で進める。`launch.ts` は、隔離した worktree で、実装、check、撮影、2 つのレビュー、修理を、レビューが受理するまで回す。このスキルを実行している session を、担当 AI と呼ぶ。担当 AI は、起動の前の照合、受理された変更の commit、公開、CI の確認、ready への切り替えを担う。
+`/scoping` が合意させた Issue を、`launch.ts` で進める。`launch.ts` は、隔離した worktree で、実装、撮影、2 つのレビュー、修理を、レビューが受理するまで回す。このスキルを実行している session を、担当 AI と呼ぶ。担当 AI は、起動の前の照合、受理された変更の commit、公開、CI の確認、ready への切り替えを担う。
 
 `$ARGUMENTS` は Issue 番号か URL。`--no-publish` が付いたら、Phase 3 で、commit と公開をせずに止める。対象 Issue を特定できないときは AskUserQuestion で確認する。対象 repo は現在のリポジトリ。要求の変更が要ると分かったら止め、`/scoping` へ戻す。合意済みの範囲内の作業ごとに許可を聞き直さない。
 
@@ -26,7 +26,7 @@ argument-hint: "[issue number or URL] [--no-publish]"
 
 ## Phase 2: 実装とレビュー
 
-`launch.ts` が起動する session が実行できるのは、利用者自身の permission の規則で許可されたコマンドだけである。check のコマンドを規則で許可していなければ、実装の session は check を通せず、`run` は `not-done` で止まる。
+`launch.ts` が起動する session が実行できるのは、利用者自身の permission の規則で許可されたコマンドだけである。`launch.ts` は、検査のコマンドを走らせない。変更は、対象 repo の commit の前の hook と、公開の後の CI が確かめる。実装の session が変更を commit できなければ、`run` は `not-done` で止まる。
 
 1. `launch.ts prepare --repo "<絶対パス>" --issue <番号>` を呼ぶ。Issue の題が英語の語を 2 つ以上持たない場合は、`--description <小文字の英語の 2 語から 4 語を - でつないだもの>` を足す。出力の `worktree` と `branch` を控える。worktree は、対象 repo の `.claude/worktrees/implement-<番号>` である。
 2. `launch.ts run --worktree "<worktree>" > "<結果の file>"` を background で呼ぶ。`run_in_background: true` と timeout 7200000 を指定する。`run` は、結果の JSON を stdout に 1 行で書き、step ごとの行を stderr に書く。

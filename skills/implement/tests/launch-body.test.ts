@@ -11,7 +11,7 @@ import {
   commitFile,
   type Fixture,
   fixture,
-  PASS_CHECK,
+  COMMIT_CHANGE,
   run,
   outputOf,
   assertStopped,
@@ -41,6 +41,7 @@ import {
   holdersOf,
   BRANCH,
   acceptedWithChanges,
+  launchRecord,
   committed,
   publishedOnce,
   stacked,
@@ -82,9 +83,9 @@ test("body on an accepted and committed worktree writes the body to pr-body.md i
   assert.deepEqual(existsSync(holdersOf(f)) ? readdirSync(holdersOf(f)) : [], []);
 });
 
-test("body writes the check of the base .dotagents.json as its JSON text when check is an argv array", () => {
+test("body names no local check, whatever check the base .dotagents.json sets", () => {
   const f = committed({ ...CONFIG, check: ["true"] });
-  assert.equal(bodyText(f), expectedBody({ commit: headOf(f), check: '["true"]' }));
+  assert.equal(bodyText(f), expectedBody({ commit: headOf(f) }));
 });
 
 test("body lists each document with a link whose path segments are URI-encoded, and each handoff step, in record order", () => {
@@ -124,19 +125,23 @@ test("body lists the optional findings of the last round's independent review an
 
 const REPAIRED_JUDGMENTS = { "1-self-1": "fixed", "1-independent-1": "withdrawn" };
 
+function uncommittedAfterReview(): Fixture {
+  const f = acceptedWithChanges();
+  git(worktreeOf(f), "reset", "-q", "--soft", String(launchRecord(worktreeOf(f)).base));
+  return f;
+}
+
 function acceptedAfterRepair(roundOne: Record<string, Step> = REJECTED): Fixture {
   const f = implemented();
   fakeReviewer(f, roundOne);
   assert.equal(reviewOut(f).verdict, "rejected");
-  fakeRepairer(f, EDIT_FILE + PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, EDIT_FILE + COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f).status, 0);
   fakeReviewer(f, {
     self: { reply: judging("self-2", allStates("fixed")) },
     independent: { reply: judging("ind-2", REPAIRED_JUDGMENTS) },
   });
   assert.equal(reviewOut(f).verdict, "accepted");
-  git(worktreeOf(f), "add", "-A");
-  git(worktreeOf(f), "commit", "-q", "-m", "repaired change");
   return f;
 }
 
@@ -218,11 +223,11 @@ test("body replaces paths under the worktree and the repo root, file:///, ~/, an
   assert.equal(bodyText(f), expectedBody({ commit: headOf(f), code: expected }));
 });
 
-test("body stops with the reason and detail publishable gives when the worktree is not prepared, not accepted, or not committed, and writes no file", () => {
+test("body stops with the reason and detail publishable gives when the worktree is not prepared, not accepted, or not done, and writes no file", () => {
   const cases: [string, () => Fixture, string | null][] = [
     ["not-prepared", fixture, null],
     ["not-accepted", rejected, "worktree"],
-    ["commit-mismatch", acceptedWithChanges, "worktree"],
+    ["not-done", uncommittedAfterReview, "worktree"],
   ];
   for (const [reason, arrange, at] of cases) {
     const f = arrange();
@@ -265,7 +270,7 @@ test("body stops with no-config when the base commit's .dotagents.json has no ci
   rewriteLaunch(f, (stored) => ({ ...stored, base }));
   const out = assertStopped(writeBody(f), "no-config");
   assert.equal(out.action, "body");
-  assert.equal(out.detail, `The base commit ${base} of ${worktreeOf(f)} has no .dotagents.json with check and ciChecks.`);
+  assert.equal(out.detail, `The base commit ${base} of ${worktreeOf(f)} has no .dotagents.json with ciChecks.`);
   assert.ok(!existsSync(bodyFileOf(f)));
 });
 

@@ -41,8 +41,8 @@
 | --- | --- |
 | `requirements-changed` | 合意した版の後に、Issue の題、本文、state が変わった。人が合意した変更なら、`agree` を呼んでから `run` を呼ぶ。そうでなければ、`/scoping` へ戻す |
 | `child-failed` `review-failed` | claude の session が、結果を返さなかった。`detail` を人に示す。呼び直すかを、人が決める |
-| `not-done` | check が通っていない。`detail` が `continue round` で始まる場合は、実装の session が、同じ tree で check を通せなかった。人に示す。`publishable`、`publish`、`published`、`body` が返した場合も、人に示し、`run` を呼ばない。他の場合は、`run` を呼ぶ。`run` が、実装の session に check を通させる |
-| `gate-unreadable` | 関門の状態を読めない。`detail` を人に示す |
+| `not-done` | worktree に commit していない変更が残っているか、積む先の上に commit が無い。`detail` が `continue round` で始まる場合は、実装の session が、同じ tree のまま commit を済ませられなかった。人に示す。`publishable`、`publish`、`published`、`body` が返した場合も、人に示し、`run` を呼ばない。他の場合は、`run` を呼ぶ。`run` が、実装の session に commit させる |
+| `worktree-unreadable` | worktree の git の状態を読めない。`detail` を人に示す |
 | `disagreement` `not-converging` | 修理とレビューが、同じ指摘で進まない。`run` の `required` を人に示し、要求、範囲、権限についての判断を仰ぐ。判断は、`/scoping` の手順で Issue の本文へ書く。本文が変わったら、`agree` と `run` を呼ぶ |
 
 ## 撮影
@@ -51,7 +51,7 @@
 | --- | --- |
 | `capture-unavailable` `capture-timeout` | 撮影の環境の問題である。sandbox の外で呼んでいること、browser が入っていることを確かめて、`run` を呼び直す。`detail` が、adapter の directory がないと述べる場合と、制限時間を変える場合は、人が決める |
 | `capture-failed` | `run` が返した場合は、撮影が落ち、実装の session が何も変えなかった。`launch.json` の `captures` の末尾の `log_tail` を人に示す。`capture` を直に呼ぶかは、人が決める。`capture` が返した場合は、`run` を呼ぶ。`run` が、実装の session に直させる |
-| `commit-failed` | 撮影の後に、media を commit できなかった。`detail` の git の出力を人に示す。原因を直した後に `run` を呼ぶ。`run` が、実装の session に commit させる |
+| `commit-failed` | `launch.ts` が、撮影の media か、積み直した変更を commit できなかった。`detail` の git の出力を人に示す。原因を直した後に `run` を呼ぶ。`run` が、実装の session に commit させる |
 | `source-changed` | 撮影の command が、worktree に file を書いた。`run` を呼ばない。書かれた file をどうするかは、人が決める |
 | `capture-media-ignored` `invalid-capture` | 撮影の定義か、`.dotagents.json` の `capture` が、決まりに合わない。`detail` を人に示す。設定を変えるかは、人が決める |
 

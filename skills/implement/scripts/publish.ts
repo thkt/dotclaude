@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git } from "../../../hooks/_lib/gate_record.ts";
-import { agreedIssueOf, ASSESSED, baseConfigOf, gateStatusOf, isDigest, isPositiveInteger, isShellOrArgv, isUniqueNames, type Launch, listOf, nonEmpty, notDoneOf, notPrepared, objectOf, oneLine, outputOf, type Prepared, preparedAt, type Problem, publishTargetProblem, remoteProblem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, ASSESSED, baseConfigOf, isDigest, isPositiveInteger, isUniqueNames, type Launch, listOf, nonEmpty, notDoneOf, notPrepared, objectOf, oneLine, outputOf, type Prepared, preparedAt, type Problem, publishTargetProblem, remoteProblem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { captureConfigOf } from "./capture.ts";
 import { currentReviewOf, nextOf, publishedFieldsOf } from "./rounds.ts";
 
@@ -115,8 +115,8 @@ const publishFactsOf = (worktree: string): PublishFacts | Problem => {
     const detail = `run would call ${next.action} next for ${worktree}, so the current working tree has no accepted review against the agreed Issue. Call run first.`;
     return { reason: "not-accepted", detail };
   }
-  const status = gateStatusOf(worktree);
-  if (status.status !== 0) return { reason: "not-done", detail: notDoneOf(status) };
+  const notDone = notDoneOf(worktree, stored, launch);
+  if (notDone !== null) return notDone;
   const tree = currentReviewOf(stored)?.tree;
   const last = lastPublicationOf(prepared);
   if (last !== null && "reason" in last) return last;
@@ -508,17 +508,14 @@ const repoRootOf = (worktree: string): string[] => {
 };
 
 interface BodyConfig {
-  check: unknown;
   ciChecks: string[];
 }
 
 const bodyConfigOf = (worktree: string, base: string): BodyConfig | Problem => {
   const config = baseConfigOf(worktree, base);
   const ciChecks = config?.ciChecks;
-  if (config !== null && isShellOrArgv(config.check) && isUniqueNames(ciChecks) && ciChecks.length > 0) {
-    return { check: config.check, ciChecks };
-  }
-  const detail = `The base commit ${base} of ${worktree} has no .dotagents.json with check and ciChecks.`;
+  if (config !== null && isUniqueNames(ciChecks) && ciChecks.length > 0) return { ciChecks };
+  const detail = `The base commit ${base} of ${worktree} has no .dotagents.json with ciChecks.`;
   return { reason: "no-config", detail };
 };
 
@@ -620,7 +617,7 @@ const bodyOf = ({ issue, repository, commit, config, fields, findingLines, publi
     publicText(fields.assessments.requirements),
     "## Verification and unverified items",
     `Target commit: ${commit}`,
-    `launch.ts: the target commit holds the tree that the last review round accepted. The local check (${publicText(JSON.stringify(config.check))}) passed. Self review: accepted. Independent review: accepted.`,
+    `launch.ts: the target commit holds the tree that the last review round accepted. Self review: accepted. Independent review: accepted.`,
     publicText(fields.assessments.tests),
     ...(findingLines.length > 0 ? ["## Findings and responses", ...findingLines] : []),
     "## Documents and sources",

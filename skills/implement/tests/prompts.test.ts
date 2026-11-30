@@ -17,19 +17,19 @@ import {
 const ISSUE = 7;
 const BASE = "b".repeat(40);
 const ONTO = "c".repeat(40);
-const GATE = "/gate/done_gate.ts";
+const NOT_DONE = "HEAD of the worktree /w is 1234567, which is neither the commit to stack the change on nor a single commit on top of it.";
 const TEXT = { title: "[Feature] Add it's flag", body: "Body." };
 const COMMIT = { onto: ONTO, message: commitMessageOf(ISSUE, TEXT.title) };
 
 const changingPrompts: [string, string][] = [
-  ["implement", promptFor(ISSUE, "o/r", TEXT, COMMIT, GATE)],
-  ["resume", resumePrompt(ISSUE, "o/r", TEXT, BASE, COMMIT, GATE)],
-  ["repair", repairPrompt(ISSUE, BASE, "{}", COMMIT, GATE)],
-  ["reread", rereadPrompt(ISSUE, "o/r", TEXT, BASE, COMMIT, GATE)],
-  ["continue", continuePrompt(ISSUE, "o/r", BASE, COMMIT, GATE)],
+  ["implement", promptFor(ISSUE, "o/r", TEXT, COMMIT)],
+  ["resume", resumePrompt(ISSUE, "o/r", TEXT, BASE, COMMIT)],
+  ["repair", repairPrompt(ISSUE, BASE, "{}", COMMIT)],
+  ["reread", rereadPrompt(ISSUE, "o/r", TEXT, BASE, COMMIT)],
+  ["continue", continuePrompt(ISSUE, "o/r", BASE, COMMIT, NOT_DONE)],
   [
     "capture",
-    captureFailedPrompt({ issue: ISSUE, repository: "o/r", base: BASE, commit: COMMIT, doneGate: GATE, how: "with exit code 1", logTail: "", command: "[]" }),
+    captureFailedPrompt({ issue: ISSUE, repository: "o/r", base: BASE, commit: COMMIT, how: "with exit code 1", logTail: "", command: "[]" }),
   ],
 ];
 
@@ -51,10 +51,21 @@ for (const [name, prompt] of changingPrompts) {
     assert.ok(!prompt.includes("Do not commit"), prompt);
   });
 
-  test(`the ${name} prompt places the commit before the done_gate check`, () => {
-    assert.ok(prompt.indexOf("git commit -m") < prompt.indexOf(`\`${GATE} check\``), prompt);
+  test(`the ${name} prompt has no done_gate step and makes the commit its last numbered step`, () => {
+    assert.ok(!prompt.includes("done_gate"), prompt);
+    const steps = prompt.split("\n").filter((line) => /^\d+\. /.test(line));
+    assert.ok(steps[steps.length - 1].includes("Commit the change in this worktree before you finish."), prompt);
+  });
+
+  test(`the ${name} prompt asks the reply for what git status --short and git rev-parse HEAD printed`, () => {
+    assert.ok(prompt.includes("what `git status --short` and `git rev-parse HEAD` printed"), prompt);
   });
 }
+
+test("the continue prompt carries the not-done detail that launch.ts judged", () => {
+  const prompt = continuePrompt(ISSUE, "o/r", BASE, COMMIT, NOT_DONE);
+  assert.ok(prompt.includes(NOT_DONE), prompt);
+});
 
 test("the self-review and independent-review prompts forbid the commit and carry no commit command", () => {
   for (const opening of [selfOpening(ISSUE, BASE), independentOpening(ISSUE, "o/r", TEXT, BASE)]) {

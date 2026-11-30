@@ -32,7 +32,7 @@ import {
   launchRecord,
   matchingPull,
   outputOf,
-  passCheck,
+  commitChange,
   publishable,
   published,
   publicationsOf,
@@ -58,7 +58,7 @@ const mediaBody = (commit: string, media: string[]): string =>
     "requirements reason",
     "## Verification and unverified items",
     `Target commit: ${commit}`,
-    `launch.ts: the target commit holds the tree that the last review round accepted. The local check (${JSON.stringify('[ -z "$LOGS" ] || echo check >> "$LOGS/check-calls"')}) passed. Self review: accepted. Independent review: accepted.`,
+    `launch.ts: the target commit holds the tree that the last review round accepted. Self review: accepted. Independent review: accepted.`,
     "tests reason",
     "## Documents and sources",
     "documentation reason",
@@ -102,12 +102,10 @@ test("without a capture, and with a commit that adds or changes no media, body i
 
   const f = capturing({ required: false });
   writeFileSync(join(worktreeOf(f), "notes.md"), "notes\n");
-  passCheck(f);
+  commitChange(f);
   fakeReviewer(f, CLEAN);
   assert.equal(outputOf(review(f)).verdict, "accepted");
-  commitAll(f, "notes only");
-  const check = JSON.stringify('[ -z "$LOGS" ] || echo check >> "$LOGS/check-calls"');
-  assert.equal(bodyText(f), expectedBody({ commit: headOf(f), check }));
+  assert.equal(bodyText(f), expectedBody({ commit: headOf(f) }));
   assert.deepEqual(bodyOut(f).media, []);
 });
 
@@ -117,7 +115,7 @@ test("a file under the destination without a media extension and a media deleted
   const captured = captureAt(f);
   assert.equal(outputOf(captured).ok, true, captured.stdout);
   writeFileSync(join(media, "notes.txt"), "notes\n");
-  passCheck(f);
+  commitChange(f);
   rewriteLaunch(f, (stored) => {
     const captures = [...(stored.captures as Record<string, unknown>[])];
     captures[captures.length - 1] = { ...captures[captures.length - 1], installed: treeHash(worktreeOf(f)) };
@@ -136,7 +134,7 @@ test("a media that the base has and the change deletes is not listed", () => {
   writeFileSync(join(worktreeOf(f), "media", "old.png"), "old\n");
   commitAll(f, "base media");
   rewriteLaunch(f, (stored) => ({ ...stored, base: headOf(f) }));
-  passCheck(f);
+  commitChange(f);
   capturedAndReviewed(f);
   assert.ok(!existsSync(join(worktreeOf(f), "media", "old.png")));
   assert.deepEqual(bodyOut(f).media, ["media/list.png"]);
@@ -154,7 +152,7 @@ function publishedWithMedia(setting: CaptureSetting): Fixture {
 test("on a stacked commit, body lists every media added from the base to HEAD in the order git prints them", () => {
   const f = publishedWithMedia({});
   writeFileSync(join(worktreeOf(f), "README.md"), "changed after publishing\n");
-  passCheck(f);
+  commitChange(f);
   fakeCapture(f, WRITE_TWO_PNGS);
   capturedAndReviewed(f);
   const out = bodyOut(f);
@@ -229,10 +227,9 @@ test("publishable on a stacked commit compares the pull request body with the di
   const attached = imageAttached(bodyText(f), "media/list.png", ASSET_A);
   assert.equal(publication.body_digest, sha256(attached));
   writeFileSync(join(worktreeOf(f), "notes.md"), "notes\n");
-  passCheck(f);
+  commitChange(f);
   fakeReviewer(f, CLEAN);
   assert.equal(outputOf(review(f)).verdict, "accepted");
-  commitAll(f, "notes after publishing");
   const pullAt = (body: string) => matchingPull(f, { head: { ref: BRANCH, sha: first, repo: { full_name: "owner/repo" } }, body });
   withPulls(f, [pullAt(attached)]);
   const result = publishable(f);

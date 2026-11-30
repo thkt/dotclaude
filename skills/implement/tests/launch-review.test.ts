@@ -12,8 +12,9 @@ import {
   fakeGh,
   fakeClaude,
   SESSION_REPLY,
-  PASS_CHECK,
+  COMMIT_CHANGE,
   run,
+  prepared,
   prepare,
   outputOf,
   assertStopped,
@@ -208,8 +209,10 @@ test("review gives each review its full prompt with the Issue number and reposit
 });
 
 test("review gives both reviews the base commit that launch.json records, not HEAD or origin's main", () => {
-  const f = implemented();
+  const f = prepared();
   const base = moveBaseToParent(f);
+  fakeClaude(f, COMMIT_CHANGE + SESSION_REPLY);
+  assert.equal(run(f, ["implement", "--worktree", worktreeOf(f)]).status, 0);
   fakeReviewer(f, CLEAN);
   assert.equal(review(f).status, 0);
   assertSelfPrompt(callOf(f, "self").stdin, base, false);
@@ -377,7 +380,7 @@ test("review stops with not-prepared, not-implemented, or not-done and starts no
   assertStopped(run(unchecked, ["implement", "--worktree", worktreeOf(unchecked)]), "not-done");
   fakeReviewer(unchecked, CLEAN);
   const out = assertStopped(review(unchecked), "not-done");
-  assert.match(String(out.detail), /No check result is recorded/);
+  assert.match(String(out.detail), /the commit to stack the change on, so the change is not committed\./);
   assert.deepEqual(callsOf(unchecked), []);
 });
 
@@ -437,7 +440,7 @@ test("a review after a round with required findings gives both reviews the earli
 
 test("the implementing session's reply to the last reviewed round reaches only the independent review", () => {
   const f = rejected();
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f).status, 0);
   fakeReviewer(f, BOTH_OPEN);
   reviewOut(f);
@@ -457,7 +460,7 @@ test("no review gets the reply paragraph when the last repair answered another r
   ];
   for (const [label, change] of cases) {
     const f = rejected();
-    fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+    fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
     assert.equal(repair(f).status, 0);
     rewriteLaunch(f, (stored) => ({ ...stored, repairs: change((stored as Stored).repairs) }));
     fakeReviewer(f, BOTH_OPEN);
@@ -652,7 +655,7 @@ test("review, repair, reread, and continue on an unfinished worktree stop with n
 
 test("the next round's independent review gets the repair's replies of both turns joined by a blank line", () => {
   const f = rejected();
-  fakeRepairer(f, PASS_CHECK + printing(f, TWO_TURNS));
+  fakeRepairer(f, COMMIT_CHANGE + printing(f, TWO_TURNS));
   assert.equal(repair(f).status, 0);
   fakeReviewer(f, BOTH_OPEN);
   reviewOut(f);

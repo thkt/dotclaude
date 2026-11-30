@@ -19,7 +19,6 @@ import {
   bodyText,
   bothAttached,
   builtBodyAt,
-  commitAll,
   committed,
   fakeGit,
   fakePublishGh,
@@ -33,7 +32,7 @@ import {
   onOrigin,
   originBranchOf,
   outputOf,
-  passCheck,
+  commitChange,
   publicationsOf,
   publish,
   publishedOnce,
@@ -68,10 +67,9 @@ const flagsOf = (args: string[], flag: string): string[] => args.flatMap((arg, a
 
 const addNotes = (f: Fixture): void => {
   writeFileSync(join(worktreeOf(f), "notes.md"), "notes\n");
-  passCheck(f);
+  commitChange(f);
   fakeReviewer(f, CLEAN);
   assert.equal(outputOf(review(f)).verdict, "accepted");
-  commitAll(f, "notes after publishing");
 };
 
 const stackedOnOrigin = (): { f: Fixture; published: string } => {

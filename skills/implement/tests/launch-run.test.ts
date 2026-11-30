@@ -1,18 +1,17 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { type SpawnSyncReturns, spawnSync } from "node:child_process";
+import { type SpawnSyncReturns } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  DONE_GATE,
-  isolatedEnv,
+  commitChange,
   git,
   fixture,
   fakeGh,
   fakeClaude,
   SESSION_REPLY,
-  PASS_CHECK,
+  COMMIT_CHANGE,
   run,
   outputOf,
   assertStopped,
@@ -298,13 +297,13 @@ test("run stops with the reason and detail of a review that fails, and review is
   assert.equal(out.detail, outputOf(review(f)).detail);
 });
 
-test("run stops with the reason and detail of a repair that ends without passing the check, and repair is the last step", () => {
+test("run stops with the reason and detail of a repair that ends without committing the change, and repair is the last step", () => {
   const f = prepared();
-  fakeRounds(f, { ...REJECTED_SCRIPT, repair: [{ ...REPAIRED, check: false }] });
+  fakeRounds(f, { ...REJECTED_SCRIPT, repair: [{ ...REPAIRED, commit: false }] });
   const out = assertStopped(runLaunch(f), "not-done") as unknown as RunOut;
   const last = out.steps[out.steps.length - 1];
   assert.deepEqual(last, { action: "repair", ok: false, round: 1, changed: true, cost_usd: 0.25, duration_ms: 900, reason: "not-done" });
-  assert.match(String(out.detail), /^done_gate\.ts status is not done: /);
+  assert.match(String(out.detail), /^HEAD of the worktree |^The worktree .* has uncommitted changes: /);
   assert.equal(out.verdict, "rejected");
 });
 
@@ -337,13 +336,12 @@ test("run on an accepted worktree completes with no steps and zero cost, and sta
   assert.deepEqual(roundCalls(f), []);
 });
 
-test("run starts with review when the tree changed and passed the check after the last review", () => {
+test("run starts with review when the tree changed and was committed after the last review", () => {
   const f = implemented();
   fakeReviewer(f, CLEAN);
   assert.equal(review(f).status, 0);
   writeFileSync(join(worktreeOf(f), "README.md"), "edited outside run\n");
-  const checked = spawnSync(process.execPath, [DONE_GATE, "check"], { cwd: worktreeOf(f), env: isolatedEnv(), encoding: "utf8" });
-  assert.equal(checked.status, 0, checked.stderr);
+  commitChange(f);
   fakeRounds(f, { self: [{ reply: shaped("self-2") }], independent: [{ reply: shaped("ind-2") }] });
   const result = runLaunch(f);
   assert.equal(result.status, 0, result.stderr);
@@ -456,7 +454,7 @@ test("run stops at the review after implement with requirements-changed when the
   assert.deepEqual(roundCalls(f).map((call) => call.role), ["implement"]);
 });
 
-const REREAD_EDITED: Turn = { edit: true, check: true, reply: { session_id: "s-1", result: "reread", total_cost_usd: 0.3, duration_ms: 700 } };
+const REREAD_EDITED: Turn = { edit: true, commit: true, reply: { session_id: "s-1", result: "reread", total_cost_usd: 0.3, duration_ms: 700 } };
 
 const REREAD_UNCHANGED: Turn = { reply: { session_id: "s-1", result: "reread", total_cost_usd: 0.3, duration_ms: 700 } };
 
@@ -555,7 +553,7 @@ test("run stops with the reason and detail of a reread that fails, and reread is
   assert.equal(out.detail, outputOf(reread(f)).detail);
 });
 
-const CONTINUED: Turn = { check: true, reply: { session_id: "s-1", result: "continued", total_cost_usd: 0.4, duration_ms: 800 } };
+const CONTINUED: Turn = { commit: true, reply: { session_id: "s-1", result: "continued", total_cost_usd: 0.4, duration_ms: 800 } };
 
 const CONTINUED_UNCHECKED: Turn = { reply: { session_id: "s-1", result: "continued", total_cost_usd: 0.4, duration_ms: 800 } };
 
@@ -604,7 +602,7 @@ test("run on a worktree whose repair child edited a file and then failed continu
   assert.deepEqual(actionsOf(runOut(result)), ["continue", "review"]);
 });
 
-test("run on an accepted worktree edited outside run without a check starts with continue", () => {
+test("run on an accepted worktree edited outside run without a commit starts with continue", () => {
   const f = accepted();
   writeFileSync(join(worktreeOf(f), "README.md"), "edited outside run\n");
   fakeRounds(f, { continue: [CONTINUED], self: [{ reply: shaped("self-2") }], independent: [{ reply: shaped("ind-2") }] });
@@ -625,7 +623,7 @@ test("run on an accepted worktree with an unchanged tree completes without start
   assert.deepEqual(roundCalls(f), []);
 });
 
-test("run after agree on a worktree whose check has not passed starts with reread and does not continue", () => {
+test("run after agree on a worktree whose change is not committed starts with reread and does not continue", () => {
   const f = agreedAfterChange(unfinished);
   fakeRounds(f, {
     reread: [REREAD_EDITED],
@@ -639,7 +637,7 @@ test("run after agree on a worktree whose check has not passed starts with rerea
   assert.ok(!roundCalls(f).some((call) => call.role === "continue"));
 });
 
-test("run stops with not-done after a continue that edits nothing and passes no check, and a second run stops with not-done and starts no claude", () => {
+test("run stops with not-done after a continue that edits nothing and commits nothing, and a second run stops with not-done and starts no claude", () => {
   const f = unfinished();
   fakeRounds(f, { continue: [CONTINUED_UNCHECKED, CONTINUED_UNCHECKED] });
   const first = assertStopped(runLaunch(f), "not-done") as unknown as RunOut;
@@ -648,7 +646,10 @@ test("run stops with not-done after a continue that edits nothing and passes no 
   const before = launchFile(f);
   const second = assertStopped(runLaunch(f), "not-done") as unknown as RunOut;
   assert.deepEqual(second.steps, []);
-  assert.match(String(second.detail), /continue round 1\b/);
+  assert.equal(
+    second.detail,
+    "continue round 1 ended with the change still not committed onto its target commit, and the working tree has not changed since. Call continue directly to try again.",
+  );
   assert.equal(roundCalls(f).length, 1);
   assert.equal(launchFile(f), before);
 });
@@ -737,7 +738,7 @@ prompt=$(cat)
 case "$prompt" in
   "Implement GitHub Issue"*)
     echo $$ > "$LOGS/implement-pid"
-    "$NODE" "$DONE_GATE" check >&2
+    git commit -q --allow-empty -m change
     echo '{"type":"result","session_id":"s-1","result":"finished","total_cost_usd":0.5,"duration_ms":1200}'
     exit 0;;
 esac
@@ -761,7 +762,7 @@ wait
 
 test("no record is left after an action succeeds, an action stops, run completes, or agree ends", () => {
   const succeeded = prepared();
-  fakeClaude(succeeded, PASS_CHECK + SESSION_REPLY);
+  fakeClaude(succeeded, COMMIT_CHANGE + SESSION_REPLY);
   assert.equal(run(succeeded, ["implement", "--worktree", worktreeOf(succeeded)]).status, 0);
   assert.deepEqual(recordFilesOf(succeeded), []);
 

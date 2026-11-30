@@ -1,15 +1,14 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  DONE_GATE,
   ISSUE_REPLY,
   type Fixture,
   fixture,
   fakeGh,
-  PASS_CHECK,
+  COMMIT_CHANGE,
   run,
   outputOf,
   assertStopped,
@@ -28,13 +27,13 @@ import {
   CONTINUE_REPLY,
   fakeContinuer,
   unfinished,
-  gateDisabled,
+  indexBroken,
   type Continued,
   assertIncludesAll,
 } from "./_launch-fixture.ts";
 
 const assertContinuePrompt = (stdin: string, base: string): void =>
-  assertIncludesAll(stdin, ["does not print", "#42", "owner/repo", `git diff ${base}`, `\`${DONE_GATE} check\``, `\`${DONE_GATE} status\``]);
+  assertIncludesAll(stdin, ["judged it not done", "#42", "owner/repo", `git diff ${base}`, "Commit the change in this worktree before you finish."]);
 
 const continueCalls = (f: Fixture): number =>
   existsSync(join(f.logs, "continue-calls")) ? readFileSync(join(f.logs, "continue-calls"), "utf8").split("\n").filter(Boolean).length : 0;
@@ -42,7 +41,7 @@ const continueCalls = (f: Fixture): number =>
 test("continue on a worktree whose implement stopped with not-done resumes the implement session without a fork and passes the full prompt on stdin", () => {
   const f = unfinished();
   const implementArgs = readFileSync(join(f.logs, "args"), "utf8").split("\n");
-  fakeContinuer(f, PASS_CHECK + CONTINUE_REPLY);
+  fakeContinuer(f, COMMIT_CHANGE + CONTINUE_REPLY);
   const result = continueWork(f);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(f.logs, "continue-cwd"), "utf8").trim(), realpathSync(worktreeOf(f)));
@@ -58,15 +57,16 @@ test("continue on a worktree whose implement stopped with not-done resumes the i
 test("continue gives claude the base commit that launch.json records, not HEAD or origin's main", () => {
   const f = unfinished();
   const base = moveBaseToParent(f);
-  fakeContinuer(f, PASS_CHECK + CONTINUE_REPLY);
+  writeFileSync(join(worktreeOf(f), "README.md"), "uncommitted\n");
+  fakeContinuer(f, COMMIT_CHANGE + CONTINUE_REPLY);
   assert.equal(continueWork(f).status, 0);
   assertContinuePrompt(readFileSync(join(f.logs, "continue-stdin"), "utf8"), base);
 });
 
-test("continue reports ok, appends round 1 to continues with done true, and passes --model when the child passes the check", () => {
+test("continue reports ok, appends round 1 to continues with done true, and passes --model when the child commits the change", () => {
   const f = unfinished();
   const before = launchRecord(worktreeOf(f)) as Record<string, unknown> & { implement: Record<string, unknown> };
-  fakeContinuer(f, EDIT_FILE + PASS_CHECK + CONTINUE_REPLY);
+  fakeContinuer(f, EDIT_FILE + COMMIT_CHANGE + CONTINUE_REPLY);
   const result = continueWork(f, "--model", "sonnet");
   assert.equal(result.status, 0, result.stderr);
   assert.equal(flagValue(readFileSync(join(f.logs, "continue-args"), "utf8").split("\n"), "--model"), "sonnet");
@@ -100,7 +100,7 @@ test("continue stops with not-done and appends a record with done false, with ch
     const f = unfinished();
     fakeContinuer(f, body);
     const out = assertStopped(continueWork(f), "not-done");
-    assert.match(String(out.detail), /^done_gate\.ts status is not done: /, label);
+    assert.match(String(out.detail), /^HEAD of the worktree |^The worktree .* has uncommitted changes: /, label);
     assert.deepEqual(
       Object.keys(out).sort(),
       ["action", "changed", "cost_usd", "detail", "duration_ms", "ok", "reason", "result", "round", "session_id", "tree"],
@@ -119,7 +119,7 @@ test("continue stops with not-done and appends a record with done false, with ch
 test("continue records round 1 when continues is not an array, and an empty reply when the child's result is not a string", () => {
   const f = unfinished();
   rewriteLaunch(f, (stored) => ({ ...stored, continues: { round: 5 } }));
-  fakeContinuer(f, `${PASS_CHECK}echo '{"type":"result","session_id":"s-1","result":7,"total_cost_usd":0.4,"duration_ms":800}'\n`);
+  fakeContinuer(f, `${COMMIT_CHANGE}echo '{"type":"result","session_id":"s-1","result":7,"total_cost_usd":0.4,"duration_ms":800}'\n`);
   const result = continueWork(f);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(outputOf(result).round, 1);
@@ -134,14 +134,14 @@ test("continue on a worktree whose status is done stops with nothing-to-continue
     const f = implemented();
     const before = launchFile(f);
     fakeGh(f, issue);
-    fakeContinuer(f, PASS_CHECK + CONTINUE_REPLY);
+    fakeContinuer(f, COMMIT_CHANGE + CONTINUE_REPLY);
     assertStopped(continueWork(f), "nothing-to-continue");
     assert.equal(continueCalls(f), 0);
     assert.equal(launchFile(f), before);
   }
 });
 
-test("continue stops with not-prepared, not-implemented, gate-unreadable, requirements-changed, issue-unreadable, or child-failed and leaves launch.json as it was", () => {
+test("continue stops with not-prepared, not-implemented, worktree-unreadable, requirements-changed, issue-unreadable, or child-failed and leaves launch.json as it was", () => {
   const unprepared = fixture();
   fakeContinuer(unprepared, CONTINUE_REPLY);
   assertStopped(run(unprepared, ["continue", "--worktree", unprepared.repo]), "not-prepared");
@@ -152,14 +152,14 @@ test("continue stops with not-prepared, not-implemented, gate-unreadable, requir
     fakeGh(f, reply);
     return f;
   };
-  const withGateOff = () => {
+  const withIndexBroken = () => {
     const f = unfinished();
-    gateDisabled(f);
+    indexBroken(f);
     return f;
   };
   const cases: [string, () => Fixture, string, number][] = [
     ["not-implemented", prepared, CONTINUE_REPLY, 0],
-    ["gate-unreadable", withGateOff, CONTINUE_REPLY, 0],
+    ["worktree-unreadable", withIndexBroken, CONTINUE_REPLY, 0],
     ["requirements-changed", withGh(CHANGED_BODY), CONTINUE_REPLY, 0],
     ["issue-unreadable", withGh(null), CONTINUE_REPLY, 0],
     ["child-failed", unfinished, `${CONTINUE_REPLY}exit 3\n`, 1],
@@ -174,7 +174,7 @@ test("continue stops with not-prepared, not-implemented, gate-unreadable, requir
     assert.equal(out.action, "continue", reason);
     assert.equal(continueCalls(f), calls, reason);
     assert.equal(launchFile(f), before, reason);
-    if (reason === "gate-unreadable") assert.match(String(out.detail), /not on in this worktree/);
+    if (reason === "worktree-unreadable") assert.match(String(out.detail), /^git could not read the state of the worktree .*index/);
   }
 });
 

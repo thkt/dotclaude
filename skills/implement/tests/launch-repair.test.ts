@@ -4,12 +4,11 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  DONE_GATE,
   git,
   type Fixture,
   fixture,
   fakeGh,
-  PASS_CHECK,
+  COMMIT_CHANGE,
   run,
   prepare,
   outputOf,
@@ -56,15 +55,15 @@ const FIRST_ROUND_LINES = [
 ];
 
 const assertRepairPrompt = (stdin: string, base: string, lines = FIRST_ROUND_LINES): void =>
-  assertIncludesAll(stdin, ["reported findings", "#42", `commit ${base}`, `\n\n${lines.join("\n")}\n\n`, `\`${DONE_GATE} check\``, `\`${DONE_GATE} status\``]);
+  assertIncludesAll(stdin, ["reported findings", "#42", `commit ${base}`, `\n\n${lines.join("\n")}\n\n`, "Commit the change in this worktree before you finish."]);
 
 const repairCalls = (f: Fixture): number =>
   existsSync(join(f.logs, "repair-calls")) ? readFileSync(join(f.logs, "repair-calls"), "utf8").split("\n").filter(Boolean).length : 0;
 
-test("repair resumes the implement session, appends round 1 to repairs, and reports ok with changed true when the child edits and passes the check", () => {
+test("repair resumes the implement session, appends round 1 to repairs, and reports ok with changed true when the child edits and commits the change", () => {
   const f = rejected();
   const before = launchRecord(worktreeOf(f)) as Stored;
-  fakeRepairer(f, EDIT_FILE + PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, EDIT_FILE + COMMIT_CHANGE + REPAIR_REPLY);
   const result = repair(f);
   assert.equal(result.status, 0, result.stderr);
   const out = outputOf(result);
@@ -101,7 +100,7 @@ test("repair resumes the implement session, appends round 1 to repairs, and repo
 test("repair starts claude in the worktree resuming the implement session without a fork or a schema, with implement's tools and model", () => {
   const f = rejected();
   const implementArgs = readFileSync(join(f.logs, "args"), "utf8").split("\n");
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f).status, 0);
   assert.equal(readFileSync(join(f.logs, "repair-cwd"), "utf8").trim(), realpathSync(worktreeOf(f)));
   const args = readFileSync(join(f.logs, "repair-args"), "utf8").split("\n");
@@ -114,14 +113,14 @@ test("repair starts claude in the worktree resuming the implement session withou
 
 test("repair passes --model to claude", () => {
   const f = rejected();
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f, "--model", "sonnet").status, 0);
   assert.equal(flagValue(readFileSync(join(f.logs, "repair-args"), "utf8").split("\n"), "--model"), "sonnet");
 });
 
 test("repair passes every entry of the last review's required list in order as JSON lines with key and reopened in the full prompt", () => {
   const f = rejected();
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f).status, 0);
   assertRepairPrompt(readFileSync(join(f.logs, "repair-stdin"), "utf8"), baseOf(f));
 });
@@ -129,7 +128,7 @@ test("repair passes every entry of the last review's required list in order as J
 test("repair gives claude the base commit that launch.json records, not HEAD or origin's main", () => {
   const f = rejected();
   const base = moveBaseToParent(f);
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f).status, 0);
   assertRepairPrompt(readFileSync(join(f.logs, "repair-stdin"), "utf8"), base);
 });
@@ -148,7 +147,7 @@ test("repair reports ok with changed false and records the round when the child 
   assert.equal(out.tree, stored.reviews[0].tree);
 });
 
-test("repair stops with not-done and still records the round when the child edits without passing the check", () => {
+test("repair stops with not-done and still records the round when the child edits without committing the change", () => {
   const f = rejected();
   fakeRepairer(f, EDIT_FILE + REPAIR_REPLY);
   const out = assertStopped(repair(f), "not-done");
@@ -176,7 +175,7 @@ test("repair stops with not-done and still records the round when the child edit
 
 test("repair run again after a repair that changed the tree stops with review-stale and starts no claude", () => {
   const f = rejected();
-  fakeRepairer(f, EDIT_FILE + PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, EDIT_FILE + COMMIT_CHANGE + REPAIR_REPLY);
   const first = outputOf(repair(f));
   assert.equal(repairCalls(f), 1);
   const before = launchRecord(worktreeOf(f));
@@ -190,11 +189,11 @@ test("repair run again after a repair that changed the tree stops with review-st
 
 test("repair after a new rejected review is round 2 and leaves two records in repairs", () => {
   const f = rejected();
-  fakeRepairer(f, EDIT_FILE + PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, EDIT_FILE + COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f).status, 0);
   fakeReviewer(f, BOTH_OPEN);
   assert.equal(outputOf(review(f)).round, 2);
-  fakeRepairer(f, EDIT_FILE + PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, EDIT_FILE + COMMIT_CHANGE + REPAIR_REPLY);
   const result = repair(f);
   assert.equal(result.status, 0, result.stderr);
   const out = outputOf(result);
@@ -263,7 +262,7 @@ test("repair passes a reopened finding carried from an earlier round with its ke
     independent: { reply: judging("ind-2", allStates("fixed")) },
   });
   reviewOut(f);
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   assert.equal(repair(f).status, 0);
   assertRepairPrompt(readFileSync(join(f.logs, "repair-stdin"), "utf8"), baseOf(f), [
     '{"key":"1-independent-1","side":"independent","location":"","condition":"c3","problem":"p3","action":"a3","reopened":[{"side":"self","reason":"self-2 saw 1-independent-1 open"}]}',
@@ -299,7 +298,7 @@ test("repair records the child's result as reply, and an empty string when the r
   ];
   for (const [body, reply] of cases) {
     const f = rejected();
-    fakeRepairer(f, PASS_CHECK + body);
+    fakeRepairer(f, COMMIT_CHANGE + body);
     const result = repair(f);
     assert.equal(result.status, 0, result.stderr);
     assert.ok(!("reply" in outputOf(result)), "the success JSON keeps its fields");
@@ -311,7 +310,7 @@ test("repair stops with requirements-changed, starts no claude, and keeps launch
   const f = rejected();
   const before = launchRecord(worktreeOf(f));
   fakeGh(f, CHANGED_BODY);
-  fakeRepairer(f, EDIT_FILE + PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, EDIT_FILE + COMMIT_CHANGE + REPAIR_REPLY);
   const out = assertStopped(repair(f), "requirements-changed");
   assert.equal(out.action, "repair");
   assert.equal(repairCalls(f), 0);
@@ -321,7 +320,7 @@ test("repair stops with requirements-changed, starts no claude, and keeps launch
 test("repair names the working tree in review-stale when both the tree and issue_digest differ from the last review", () => {
   const f = agreedAfterChange(rejected);
   writeFileSync(join(worktreeOf(f), "README.md"), "edited after the review\n");
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   const out = assertStopped(repair(f), "review-stale");
   assert.match(String(out.detail), /^The last review saw the working tree /);
   assert.equal(repairCalls(f), 0);
@@ -330,7 +329,7 @@ test("repair names the working tree in review-stale when both the tree and issue
 test("repair stops with review-stale and starts no claude when the last review judged another version of the Issue than the agreed one", () => {
   const f = agreedAfterChange(rejected);
   const before = launchFile(f);
-  fakeRepairer(f, PASS_CHECK + REPAIR_REPLY);
+  fakeRepairer(f, COMMIT_CHANGE + REPAIR_REPLY);
   const out = assertStopped(repair(f), "review-stale");
   assert.match(String(out.detail), /Issue #42/);
   assert.doesNotMatch(String(out.detail), /working tree/);
@@ -340,17 +339,17 @@ test("repair stops with review-stale and starts no claude when the last review j
 
 test("repair, reread, and continue each record the results of both turns joined by a blank line as reply", () => {
   const repaired = rejected();
-  fakeRepairer(repaired, PASS_CHECK + printing(repaired, TWO_TURNS));
+  fakeRepairer(repaired, COMMIT_CHANGE + printing(repaired, TWO_TURNS));
   assert.equal(repair(repaired).status, 0);
   assert.equal((launchRecord(worktreeOf(repaired)) as Stored).repairs[0].reply, JOINED_REPLY);
 
   const rereadAt = agreedAfterChange();
-  fakeRereader(rereadAt, PASS_CHECK + printing(rereadAt, TWO_TURNS));
+  fakeRereader(rereadAt, COMMIT_CHANGE + printing(rereadAt, TWO_TURNS));
   assert.equal(reread(rereadAt).status, 0);
   assert.equal((launchRecord(worktreeOf(rereadAt)) as { rereads: Record<string, unknown>[] }).rereads[0].reply, JOINED_REPLY);
 
   const continued = unfinished();
-  fakeContinuer(continued, PASS_CHECK + printing(continued, TWO_TURNS));
+  fakeContinuer(continued, COMMIT_CHANGE + printing(continued, TWO_TURNS));
   assert.equal(continueWork(continued).status, 0);
   assert.equal((launchRecord(worktreeOf(continued)) as Continued).continues[0].reply, JOINED_REPLY);
 });
