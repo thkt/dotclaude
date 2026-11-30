@@ -79,19 +79,15 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ");
 }
 
-function runCommand(
-  name: string,
-  command: CheckCommand,
-  cwd: string,
-): number | string {
+function runCommand(command: CheckCommand, cwd: string): number | string {
   const [file, args] =
     typeof command === "string" ? ["/bin/sh", ["-c", command]] : [command[0], command.slice(1)];
   const result = spawnSync(file, args, { cwd, stdio: "inherit" });
   if (result.error) {
-    return `could not start the ${name}: ${oneLine(result.error.message)}`;
+    return `could not start the check: ${oneLine(result.error.message)}`;
   }
   if (result.status === null) {
-    return `the ${name} was stopped by signal ${result.signal}`;
+    return `the check was stopped by signal ${result.signal}`;
   }
   return result.status;
 }
@@ -119,7 +115,7 @@ function check(gate: GateLocation): number {
   if (before === null) {
     return fail("could not hash the working tree");
   }
-  const outcome = runCommand("check", command, gate.root);
+  const outcome = runCommand(command, gate.root);
   if (typeof outcome === "string") {
     process.stderr.write(`done_gate: ${outcome}\n`);
   }
@@ -137,8 +133,7 @@ function check(gate: GateLocation): number {
 }
 
 function status(gate: GateLocation): number {
-  const config = storedConfig(gate);
-  if (config === null) {
+  if (storedConfig(gate) === null) {
     return fail("not on in this worktree; run `done_gate.ts on` first");
   }
   const evaluation = evaluate(gate);

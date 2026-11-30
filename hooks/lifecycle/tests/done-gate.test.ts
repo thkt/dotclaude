@@ -39,13 +39,9 @@ function repo(files: Record<string, string>): string {
 }
 
 function gate(cwd: string, ...args: string[]): SpawnSyncReturns<string> {
-  return gateWithEnv(cwd, {}, ...args);
-}
-
-function gateWithEnv(cwd: string, extra: Record<string, string>, ...args: string[]): SpawnSyncReturns<string> {
   return spawnSync(process.execPath, [GATE, ...args], {
     cwd,
-    env: { ...isolatedEnv(), ...extra },
+    env: isolatedEnv(),
     encoding: "utf8",
     timeout: 60_000,
   });
@@ -94,7 +90,7 @@ test("check runs the command that on copied, not one written into .dotagents.jso
   assert.equal(gate(dir, "check").status, 3);
 });
 
-test("on exits 2 and creates no record when .dotagents.json is missing, is not JSON, carries a check of the wrong shape, or --mode names an unknown mode", () => {
+test("on exits 2 and creates no record when .dotagents.json is missing, is not JSON, carries a check of the wrong shape, or on is given arguments other than --mode record or --mode enforce", () => {
   const cases: Array<[string, Record<string, string>, string[]]> = [
     ["missing .dotagents.json", { "tracked.txt": "one\n" }, []],
     ["not JSON", { ".dotagents.json": "{check: exit 0" }, []],
@@ -103,6 +99,9 @@ test("on exits 2 and creates no record when .dotagents.json is missing, is not J
     ["check is an empty array", { ".dotagents.json": '{"check": []}' }, []],
     ["check is absent", { ".dotagents.json": '{"setup": "exit 0"}' }, []],
     ["unknown mode", { ".dotagents.json": '{"check": "exit 0"}' }, ["--mode", "block"]],
+    ["--mode without a value", { ".dotagents.json": '{"check": "exit 0"}' }, ["--mode"]],
+    ["repeated --mode", { ".dotagents.json": '{"check": "exit 0"}' }, ["--mode", "record", "--mode", "record"]],
+    ["--require red", { ".dotagents.json": '{"check": "exit 0"}' }, ["--require", "red"]],
   ];
   for (const [label, files, args] of cases) {
     const dir = repo(files);
@@ -455,16 +454,12 @@ test("when stop cannot write its record, it prints {} and one stderr line and ex
   assert.match(result.stderr, /^[^\n]+\n$/);
 });
 
-test("on records only check and mode from .dotagents.json, and exits 2 for a repeated --mode, a --mode without a value, or any other flag", () => {
+test("on records only check and mode when .dotagents.json also carries remote, baseBranch, and setup", () => {
   const dir = repo({
     ".dotagents.json": JSON.stringify({ remote: "origin", baseBranch: "main", setup: "exit 0", check: "exit 0" }),
   });
   assert.equal(gate(dir, "on", "--mode", "enforce").status, 0);
   assert.deepEqual(readRecordFile(dir, CONFIG_FILE), { check: "exit 0", mode: "enforce" });
-
-  for (const args of [["--mode"], ["--mode", "record", "--mode", "record"], ["--require", "red"]]) {
-    assert.equal(gate(dir, "on", ...args).status, 2, JSON.stringify(args));
-  }
 });
 
 test("check exits 1 and records exit code 1 when its argv command cannot start", () => {
