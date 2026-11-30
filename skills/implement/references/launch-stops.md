@@ -33,7 +33,7 @@ After a stop, do not continue with changed conditions or limits. Do not edit the
 | `issue-not-open` `issue-untyped` | The Issue's state or title does not meet the rules. Whether to reopen the Issue or fix its title, the human decides. Return to `/scoping` |
 | `no-description` | A branch name cannot be built from the Issue title. Join two to four lowercase English words with `-`, pass them to `--description`, and call `prepare` again |
 | `branch-exists` `worktree-exists` | The branch or worktree of an earlier launch remains. Only when the target repo has `.claude/worktrees/implement-<Issue number>` and `run` does not return `not-prepared`, continue with `run`. Otherwise, whether to delete them, the human decides |
-| `worktree-failed` `setup-failed` | A problem in the execution environment. Show `detail` to the human. After `setup-failed`, the worktree and branch remain. Do not call `run`. Whether to delete them and call `prepare` again, the human decides |
+| `worktree-failed` `submodule-failed` | A problem in the execution environment. Show `detail` to the human. After `submodule-failed`, the worktree and branch remain. Do not call `run`. Whether to delete them and call `prepare` again, the human decides |
 
 ## Implementation and review
 
