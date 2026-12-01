@@ -4,6 +4,7 @@ import { resolve, isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
+import { isCaptureMedia } from "../shared/media.ts";
 import { isRecord, outside } from "../shared/values.ts";
 
 function captureUnavailable(report: unknown) {
@@ -71,18 +72,6 @@ function capturePassed(value: unknown, spec: string) {
   );
 }
 
-function mediaSignature(name: string, bytes: Buffer) {
-  return /\.png$/i.test(name)
-    ? bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
-    : /\.jpe?g$/i.test(name)
-      ? bytes.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex"))
-      : /\.webp$/i.test(name)
-        ? bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP"
-        : /\.mp4$/i.test(name)
-          ? bytes.toString("ascii", 4, 8) === "ftyp"
-          : /\.webm$/i.test(name) && bytes.subarray(0, 4).equals(Buffer.from("1a45dfa3", "hex"));
-}
-
 async function validateCaptureMedia(output: string) {
   const names = await readdir(output);
   assert(names.length, "Capture succeeded without required media");
@@ -90,7 +79,7 @@ async function validateCaptureMedia(output: string) {
     const file = resolve(output, name);
     assert((await lstat(file)).isFile(), `Invalid capture output: ${name}`);
     const bytes = await readFile(file);
-    assert(bytes.length > 12 && mediaSignature(name, bytes), `Invalid capture media: ${name}`);
+    assert(isCaptureMedia(name, bytes), `Invalid capture media: ${name}`);
   }
 }
 

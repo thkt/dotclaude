@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git } from "../../../hooks/_lib/gate_record.ts";
 import { agreedIssueOf, ASSESSED, baseConfigOf, isDigest, isPositiveInteger, isUniqueNames, type Launch, listOf, nonEmpty, notDoneOf, notPrepared, objectOf, oneLine, outputOf, type Prepared, preparedAt, type Problem, publishTargetProblem, remoteProblem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { MEDIA_FILE } from "../harness/scripts/shared/media.ts";
 import { captureConfigOf } from "./capture.ts";
 import { currentReviewOf, nextOf, publishedFieldsOf } from "./rounds.ts";
 
@@ -556,7 +557,6 @@ const mediaSteps = (media: string[]): string[] =>
         "- Assigned AI: on the PR page, confirm that each media displays or plays and matches its path (rendered_media_check).",
       ];
 
-const MEDIA_FILE = /\.(png|jpe?g|webp|mp4|webm)$/i;
 const MEDIA_PATH = /^[A-Za-z0-9._/-]+$/;
 
 const mediaOf = (worktree: string, base: string, commit: string): string[] => {
