@@ -4,14 +4,11 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import {
+  archiveDir,
   fail,
-  failUnresolvedDrDir,
   filesUnder,
-  gitOriginUrl,
-  gitTopLevel,
   guardSkillDir,
   localDate,
-  resolveDrDir,
 } from "./dr_common.ts";
 import { isMainModule } from "../../_lib/entry-point.ts";
 
@@ -181,15 +178,7 @@ function highestUsedNumber(drDir: string, localMax: number): number {
 
 export function main(argv: string[]): number {
   const title = argv[0] ?? "";
-  const drDir = resolveDrDir(
-    process.env,
-    undefined,
-    process.env.DR_DIR ? { status: 0, stdout: "" } : gitTopLevel(),
-    process.env.DR_DIR ? null : gitOriginUrl(),
-  );
-  if (drDir === null) {
-    failUnresolvedDrDir(process.env);
-  }
+  const drDir = archiveDir();
   const threshold = parseFloat(process.env.DUPLICATE_THRESHOLD ?? "0.7");
 
   if (!(title.length >= 5 && title.length <= 64)) {

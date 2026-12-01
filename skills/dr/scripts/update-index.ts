@@ -4,14 +4,11 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "n
 import { randomBytes } from "node:crypto";
 import { basename, join } from "node:path";
 import {
+  archiveDir,
   fail,
-  failUnresolvedDrDir,
   filesUnder,
-  gitOriginUrl,
-  gitTopLevel,
   guardSkillDir,
   localDate,
-  resolveDrDir,
   splitFrontmatter,
 } from "./dr_common.ts";
 import { isMainModule } from "../../_lib/entry-point.ts";
@@ -71,68 +68,31 @@ export function parseDr(path: string): [title: string, status: string, date: str
   return [title, status || "proposed", dateStr || "Not set"];
 }
 
-interface CollectRowsResult {
-  rows: string[];
-  byStatus: Map<string, Array<[number: string, title: string]>>;
-}
-
 const DR_FILE_NAME = /^\d{4}-.*\.md$/;
 
-function collectRows(drDir: string): CollectRowsResult {
-  const rows: string[] = [];
-  const byStatus = new Map<string, Array<[number: string, title: string]>>(
-    STATUS_SECTIONS.map(([key]) => [key, []]),
-  );
-  for (const drFile of filesUnder(drDir, (name) => DR_FILE_NAME.test(name)).sort()) {
-    const name = basename(drFile);
-    const number = name.slice(0, 4);
-    const [title, status, date] = parseDr(drFile);
-    rows.push(`| [${number}](${name}) | ${title} | ${status} | ${date} |`);
-    for (const [key] of STATUS_SECTIONS) {
-      const bucket = byStatus.get(key);
-      if (bucket && status.startsWith(key)) {
-        bucket.push([number, title]);
-        break;
-      }
-    }
-  }
-  return { rows, byStatus };
-}
-
-function compareEntries(
-  [numA, titleA]: [number: string, title: string],
-  [numB, titleB]: [number: string, title: string],
-): number {
-  if (numA !== numB) return numA < numB ? -1 : 1;
-  if (titleA < titleB) return -1;
-  if (titleA > titleB) return 1;
-  return 0;
-}
-
 export function main(argv: string[]): number {
-  const arg = argv[0];
-  const drDir = resolveDrDir(
-    process.env,
-    arg,
-    process.env.DR_DIR || arg ? { status: 0, stdout: "" } : gitTopLevel(),
-    process.env.DR_DIR || arg ? null : gitOriginUrl(),
-  );
-  if (drDir === null) {
-    failUnresolvedDrDir(process.env);
-  }
+  const drDir = archiveDir(argv[0]);
   if (!existsSync(drDir) || !statSync(drDir).isDirectory()) {
     fail(`Error: directory not found: ${drDir}`);
   }
   guardSkillDir(drDir, "Set DR_DIR env var or pass an explicit DR archive path.");
 
-  const { rows, byStatus } = collectRows(drDir);
+  const rows: string[] = [];
+  const byStatus = new Map<string, string[]>(STATUS_SECTIONS.map(([key]) => [key, []]));
+  for (const drFile of filesUnder(drDir, (name) => DR_FILE_NAME.test(name)).sort()) {
+    const name = basename(drFile);
+    const number = name.slice(0, 4);
+    const [title, status, date] = parseDr(drFile);
+    rows.push(`| [${number}](${name}) | ${title} | ${status} | ${date} |`);
+    const section = STATUS_SECTIONS.find(([key]) => status.startsWith(key));
+    if (section) byStatus.get(section[0])?.push(`- **${number}**: ${title}`);
+  }
 
   const parts: string[] = [HEADER + rows.join("\n"), "\n## By Status\n"];
   for (const [key, heading] of STATUS_SECTIONS) {
     const entries = byStatus.get(key) ?? [];
     if (entries.length === 0) continue;
-    const sorted = [...entries].sort(compareEntries);
-    const entryLines = sorted.map(([num, title]) => `- **${num}**: ${title}`).join("\n");
+    const entryLines = entries.sort().join("\n");
     parts.push(`### ${heading}\n\n${entryLines}\n`);
   }
   const updateDate = localDate(new Date());

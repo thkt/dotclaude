@@ -42,6 +42,12 @@ export function resolveDrDir(
   return join(topLevel.stdout.trim(), "docs", "decisions");
 }
 
+export function archiveDir(arg?: string): string {
+  const explicit = process.env.DR_DIR || arg;
+  if (explicit) return explicit;
+  return resolveDrDir(process.env, arg, gitTopLevel(), gitOriginUrl()) ?? failUnresolvedDrDir(process.env);
+}
+
 export function failUnresolvedDrDir(env: NodeJS.ProcessEnv): never {
   if (env.DR_HOME) {
     fail(
