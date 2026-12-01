@@ -47,7 +47,7 @@ After a stop, do not continue with changed conditions or limits. Do not edit the
 
 | Reason | Handling |
 | --- | --- |
-| `capture-unavailable` `capture-timeout` | A problem in the capture environment. Confirm that the call runs outside the sandbox and that a browser is installed, then call `run` again. When `detail` says the adapter directory is missing, and when changing the time limit, the human decides |
+| `capture-unavailable` `capture-timeout` | A problem in the capture environment. Confirm that the call runs outside the sandbox and that a browser is installed, then call `run` again. When `detail` says the adapter file is missing, and when changing the time limit, the human decides |
 | `capture-failed` | When `run` returned it, the capture failed and the implementation session changed nothing. Show the `log_tail` of the last element of `captures` in `launch.json` to the human. Whether to call `capture` directly, the human decides. When `capture` returned it, call `run`. `run` has the implementation session fix it |
 | `commit-failed` | `launch.ts` could not commit the capture media or the restacked change. Show the git output in `detail` to the human. After the cause is fixed, call `run`. `run` has the implementation session commit |
 | `source-changed` | The capture command wrote a file to the worktree. Do not call `run`. What to do with the written file, the human decides |

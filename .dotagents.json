@@ -1,9 +1,0 @@
-{
-  "repository": "thkt/dotclaude",
-  "remote": "origin",
-  "baseBranch": "main",
-  "setup": "bun install --frozen-lockfile",
-  "check": ["bun", "run", "check"],
-  "ciChecks": ["test"],
-  "capture": null
-}

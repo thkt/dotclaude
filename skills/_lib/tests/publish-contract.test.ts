@@ -33,18 +33,18 @@ const body = (doc: string) => {
   return doc.slice(end + "\n---\n".length);
 };
 
-test("publish.md opens a draft PR only after check passes, and never stages everything", () => {
+test("publish.md commits before it pushes, skips the push when a hook stops the commit, and never stages everything", () => {
   for (const rel of bothSides("skills/_lib/publish.md")) {
     const doc = read(rel);
     assert.match(doc, /gh pr create --draft /, `${rel}: the PR is a draft`);
-    const check = stepNaming(doc, "`check`");
     const commit = stepNaming(doc, "git commit -F");
     const push = stepNaming(doc, "git push");
-    assert.ok(check.n < commit.n && check.n < push.n, `${rel}: check runs before commit and push`);
+    assert.ok(commit.n < push.n, `${rel}: the commit step comes before the push step`);
+    assert.match(commit.text, /hook/, `${rel}: the commit step names the hook`);
     assert.match(
-      check.text,
-      /push|commit/,
-      `${rel}: a failing check stops before commit and push`,
+      commit.text,
+      /do not push|push をせず/,
+      `${rel}: a hook that stops the commit stops the push`,
     );
     const addAll = stepNaming(doc, "git add -A");
     assert.match(addAll.text, /Do not use|使わない/, `${rel}: git add -A is named only to forbid it`);
