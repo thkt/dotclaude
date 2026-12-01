@@ -558,6 +558,10 @@ const mediaOf = (worktree: string, base: string, commit: string): string[] => {
   return diff.stdout.split("\0").filter((path) => path.startsWith(`${dir}/`) && MEDIA_FILE.test(path));
 };
 
+const NUL_ESCAPE = "\\u0000";
+
+const GITHUB_NUL = "\\^@";
+
 const bodyTextOf = (worktree: string, facts: PublishFacts, mediaAt = "HEAD"): { text: string; media: string[] } | Problem => {
   const { stored, launch } = facts.prepared;
   const { issue, repository } = launch;
@@ -597,7 +601,7 @@ const bodyTextOf = (worktree: string, facts: PublishFacts, mediaAt = "HEAD"): { 
     `- Assigned AI: compare the latest public body with the Issue, the target commit, the accepted review, and the verification results (published_body_check). After confirming ${media.length === 0 ? "the body and CI" : "the body, the media, and CI"} on the same head, recheck, switch to ready, and read it back (mark_ready). Keep the draft while anything is unconfirmed.`,
     "- Human: decide any change to requirements or permissions, and decide review, approval, and merge.",
   ].join("\n\n")}\n`;
-  return { text, media };
+  return { text: text.replaceAll(NUL_ESCAPE, GITHUB_NUL), media };
 };
 
 export const body = ({ worktree }: WorktreeCall): Result => {
