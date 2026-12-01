@@ -26,8 +26,6 @@ After a stop, do not continue with changed conditions or limits. Do not edit the
 
 | Reason | Handling |
 | --- | --- |
-| `uncommitted-start-inputs` `invalid-config` `no-ci-checks` `config-differs` | Go back to checking `.dotagents.json` before `prepare`. The human fixes it, commits it, and makes it match the base branch. Then call `prepare` again |
-| `no-config` | When `prepare` returned it, handle it as the row above. When another action returned it, the recorded base commit has no config. The human decides |
 | `gh-host` `remote-mismatch` `repo-unreadable` `repository-mismatch` `no-permission` `no-actor` | The human fixes the publish target: the remote URL, gh's host and authentication, and the repo permission. Do not switch to another actor |
 | `issue-unreadable` `fetch-failed` | Check gh's authentication, the network, and the Issue number, then call again |
 | `issue-not-open` `issue-untyped` | The Issue's state or title does not meet the rules. Whether to reopen the Issue or fix its title, the human decides. Return to `/scoping` |

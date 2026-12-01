@@ -74,7 +74,7 @@ test("the ja and en tables list the same reasons in the same rows and the same o
 test("the extraction reaches reasons written in each of the forms the scripts use", () => {
   const reasons = extractReasons();
   for (const known of [
-    "uncommitted-start-inputs",
+    "issue-not-open",
     "holder-write-failed",
     "media-unattached",
     "push-failed",
@@ -95,10 +95,10 @@ test("each unhyphenated reason appears as a double-quoted literal in a script", 
   }
 });
 
-test("the extraction finds 70 reasons, 68 hyphenated plus busy and disagreement", () => {
+test("the extraction finds 65 reasons, 63 hyphenated plus busy and disagreement", () => {
   const reasons = extractReasons();
-  assert.equal(reasons.length, 70);
-  assert.equal(reasons.filter((reason) => reason.includes("-")).length, 68);
+  assert.equal(reasons.length, 65);
+  assert.equal(reasons.filter((reason) => reason.includes("-")).length, 63);
 });
 
 test("every name on the not-a-reason list appears as a double-quoted literal in a script", () => {

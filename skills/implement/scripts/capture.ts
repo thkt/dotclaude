@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import { endGroup } from "./claude-child.ts";
-import { agreedIssueOf, baseConfigOf, commitOntoOf, implementedAt, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, objectOf, outputOf, parseObject, type Prepared, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, commitOntoOf, implementedAt, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, objectOf, outputOf, parseObject, type Prepared, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { commitMessageOf } from "./prompts.ts";
 
 interface CaptureState {
@@ -61,10 +61,12 @@ const captureTimeoutMs = (): number => {
 };
 
 export const captureConfigOf = (worktree: string, base: string): CaptureConfig | null | Problem => {
-  const config = baseConfigOf(worktree, base);
-  if (config !== null && isCapture(config.capture)) return config.capture as CaptureConfig | null;
-  const detail = `The base commit ${base} of ${worktree} has no .dotagents.json with a capture that is null or {command, destination, required}.`;
-  return { reason: "no-config", detail };
+  const shown = runQuiet("git", ["show", `${base}:.dotagents.json`], worktree);
+  if (shown.status !== 0) return null;
+  const config = parseObject(shown.stdout);
+  if (config !== null && (config.capture === undefined || isCapture(config.capture))) return (config.capture ?? null) as CaptureConfig | null;
+  const detail = `.dotagents.json at the base commit ${base} of ${worktree} is not a JSON object whose capture is omitted, null, or {command, destination, required}.`;
+  return { reason: "invalid-capture", detail };
 };
 
 export const lastPassedOf = (captures: unknown[]): PassedCapture | null => {

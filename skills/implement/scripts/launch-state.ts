@@ -17,6 +17,7 @@ export interface Launch {
   repository: string;
   branch: string;
   base: string;
+  base_branch: string;
   issue_digest: string;
 }
 
@@ -57,18 +58,8 @@ export const writeLaunch = (path: string, value: unknown): void => writeFileSync
 
 export const gateAt = (worktree: string): GateLocation | null => (existsSync(worktree) ? gateLocation(worktree) : null);
 
-export const baseConfigOf = (worktree: string, base: string): Record<string, unknown> | null => {
-  const shown = runQuiet("git", ["show", `${base}:.dotagents.json`], worktree);
-  return shown.status === 0 ? parseObject(shown.stdout) : null;
-};
-
 export const isCommandArgv = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && value.every((part) => typeof part === "string") && value[0].trim() !== "";
-
-export const isShellOrArgv = (value: unknown): boolean => nonEmpty(value) || isCommandArgv(value);
-
-export const isUniqueNames = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every(nonEmpty) && new Set(value).size === value.length;
 
 const isRepoRelative =(path: unknown): boolean =>
   nonEmpty(path) && !path.startsWith("/") && !path.split("/").includes("..");
@@ -167,52 +158,70 @@ export const notDoneOf = (worktree: string, stored: Record<string, unknown>, lau
 const REMOTE_LINE = /^(\S+)\s+(\S+)\s+\((fetch|push)\)$/;
 const GITHUB_URL = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
 const PUSH_PERMISSIONS = ["ADMIN", "MAINTAIN", "WRITE"];
+const BRANCH_NAME = /^\w[\w./-]*$/;
 
-const remotePointsAt = (repo: string, remote: string, repository: string): boolean => {
+export const REMOTE = "origin";
+
+const remoteRepositoryOf = (repo: string): string | null => {
   const listed = runQuiet("git", ["-C", repo, "remote", "-v"], repo);
   const lines = (listed.status === 0 ? listed.stdout : "")
     .split("\n")
     .map((line) => REMOTE_LINE.exec(line.trim()))
-    .filter((match): match is RegExpExecArray => match !== null && match[1] === remote);
+    .filter((match): match is RegExpExecArray => match !== null && match[1] === REMOTE);
   const kinds = new Set(lines.map((match) => match[3]));
-  return kinds.has("fetch") && kinds.has("push") && lines.every((match) => GITHUB_URL.exec(match[2])?.[1] === repository);
+  const names = new Set(lines.map((match) => GITHUB_URL.exec(match[2])?.[1]));
+  const [name] = names;
+  return kinds.has("fetch") && kinds.has("push") && names.size === 1 && name !== undefined ? name : null;
 };
 
 export type Problem = { reason: string; detail: string };
 
-export const remoteProblem = (repo: string, remote: string, repository: string): Problem | null => {
+export const remoteRepository = (repo: string): { repository: string } | Problem => {
   const host = (process.env.GH_HOST ?? "").trim();
   if (host !== "" && host !== "github.com") {
     return { reason: "gh-host", detail: `GH_HOST points at ${host}. launch.ts handles only github.com.` };
   }
-  if (remotePointsAt(repo, remote, repository)) return null;
-  const detail = `The fetch and push URLs of remote ${remote} in ${repo} do not all point at ${repository} on github.com. Fix .dotagents.json or the remote.`;
+  const repository = remoteRepositoryOf(repo);
+  if (repository !== null) return { repository };
+  const detail = `The fetch and push URLs of remote ${REMOTE} in ${repo} do not all point at one repository on github.com. Fix the remote.`;
   return { reason: "remote-mismatch", detail };
 };
 
-export const publishTargetProblem = (repository: string, repo: string): Problem | null => {
-  const viewed = runQuiet("gh", ["repo", "view", repository, "--json", "nameWithOwner,viewerPermission"], repo);
+export const remoteProblem = (repo: string, repository: string): Problem | null => {
+  const found = remoteRepository(repo);
+  if ("reason" in found) return found;
+  if (found.repository === repository) return null;
+  const detail = `The fetch and push URLs of remote ${REMOTE} in ${repo} point at ${found.repository}, not at ${repository} on github.com. Fix the remote.`;
+  return { reason: "remote-mismatch", detail };
+};
+
+export const publishTargetOf = (repository: string, repo: string): { defaultBranch: string } | Problem => {
+  const viewed = runQuiet("gh", ["repo", "view", repository, "--json", "nameWithOwner,viewerPermission,defaultBranchRef"], repo);
   const found = viewed.status === 0 ? parseObject(viewed.stdout) : null;
   if (!found || typeof found.nameWithOwner !== "string") {
     return { reason: "repo-unreadable", detail: `gh could not read the repository ${repository}: ${outputOf(viewed)}` };
   }
   const { nameWithOwner, viewerPermission } = found;
   if (nameWithOwner !== repository) {
-    const detail = `GitHub names the repository ${nameWithOwner}, which differs from repository ${repository} in .dotagents.json.`;
+    const detail = `GitHub names the repository ${nameWithOwner}, which differs from ${repository}, the repository that remote ${REMOTE} points at.`;
     return { reason: "repository-mismatch", detail };
   }
-  if (typeof viewerPermission === "string" && PUSH_PERMISSIONS.includes(viewerPermission)) return null;
-  const permission = typeof viewerPermission === "string" && viewerPermission !== "" ? viewerPermission : "unknown";
-  return { reason: "no-permission", detail: `The permission of the gh user on ${repository} is ${permission}, which cannot push.` };
+  if (typeof viewerPermission !== "string" || !PUSH_PERMISSIONS.includes(viewerPermission)) {
+    const permission = typeof viewerPermission === "string" && viewerPermission !== "" ? viewerPermission : "unknown";
+    return { reason: "no-permission", detail: `The permission of the gh user on ${repository} is ${permission}, which cannot push.` };
+  }
+  const defaultBranch = objectOf(found.defaultBranchRef)?.name;
+  if (typeof defaultBranch === "string" && BRANCH_NAME.test(defaultBranch)) return { defaultBranch };
+  return { reason: "repo-unreadable", detail: `gh returned no default branch name for the repository ${repository}: ${outputOf(viewed)}` };
 };
 
 const launchOf = (value: unknown): Launch | null => {
   const fields = objectOf(value);
   if (!fields) return null;
-  const { issue, repository, branch, base, issue_digest } = fields;
-  if (!Number.isInteger(issue) || !nonEmpty(repository) || !nonEmpty(branch) || !nonEmpty(base)) return null;
+  const { issue, repository, branch, base, base_branch, issue_digest } = fields;
+  if (!Number.isInteger(issue) || !nonEmpty(repository) || !nonEmpty(branch) || !nonEmpty(base) || !nonEmpty(base_branch)) return null;
   if (!isDigest(issue_digest)) return null;
-  return { issue: issue as number, repository, branch, base, issue_digest };
+  return { issue: issue as number, repository, branch, base, base_branch, issue_digest };
 };
 
 export interface WorktreeCall {

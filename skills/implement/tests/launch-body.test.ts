@@ -6,9 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   ISSUE,
-  CONFIG,
   git,
-  commitFile,
   type Fixture,
   fixture,
   COMMIT_CHANGE,
@@ -32,7 +30,6 @@ import {
   rejected,
   judging,
   allStates,
-  rewriteLaunch,
   reviewOut,
   lastReview,
   fakeRounds,
@@ -83,8 +80,8 @@ test("body on an accepted and committed worktree writes the body to pr-body.md i
   assert.deepEqual(existsSync(holdersOf(f)) ? readdirSync(holdersOf(f)) : [], []);
 });
 
-test("body names no local check, whatever check the base .dotagents.json sets", () => {
-  const f = committed({ ...CONFIG, check: ["true"] });
+test("body names no local check or CI check name, whatever check and ciChecks the base .dotagents.json sets", () => {
+  const f = committed({ check: ["true"], ciChecks: 1 });
   assert.equal(bodyText(f), expectedBody({ commit: headOf(f) }));
 });
 
@@ -113,7 +110,7 @@ test("body lists each document with a link whose path segments are URI-encoded, 
 });
 
 test("body lists the optional findings of the last round's independent review and leaves out those of the self review", () => {
-  const f = committed(CONFIG, {
+  const f = committed(null, {
     self: { reply: shaped("self-1", [SELF_OPTIONAL]) },
     independent: { reply: shaped("ind-1", [{ required: false, location: "b.ts:3", condition: "c5", problem: "p5", action: "a5" }]) },
   });
@@ -270,20 +267,6 @@ test("body stops with no-assessments and writes no file when the last independen
     );
     assert.ok(!existsSync(bodyFileOf(f)), label);
   }
-});
-
-test("body stops with no-config when the base commit's .dotagents.json has no ciChecks", () => {
-  const f = publishedOnce();
-  const { ciChecks: _, ...withoutCi } = CONFIG;
-  git(f.repo, "checkout", "-q", "-b", "no-ci");
-  commitFile(f.repo, ".dotagents.json", `${JSON.stringify(withoutCi)}\n`);
-  const base = git(f.repo, "rev-parse", "HEAD");
-  git(f.repo, "checkout", "-q", "main");
-  rewriteLaunch(f, (stored) => ({ ...stored, base }));
-  const out = assertStopped(writeBody(f), "no-config");
-  assert.equal(out.action, "body");
-  assert.equal(out.detail, `The base commit ${base} of ${worktreeOf(f)} has no .dotagents.json with ciChecks.`);
-  assert.ok(!existsSync(bodyFileOf(f)));
 });
 
 test("body called twice rewrites the file with the second call's body", () => {

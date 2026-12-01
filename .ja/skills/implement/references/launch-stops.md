@@ -26,8 +26,6 @@
 
 | 理由 | 扱い |
 | --- | --- |
-| `uncommitted-start-inputs` `invalid-config` `no-ci-checks` `config-differs` | `prepare` の前の、`.dotagents.json` の確認に戻る。人が直して commit し、base の branch と同じにしてから、`prepare` を呼び直す |
-| `no-config` | `prepare` が返した場合は、上の行と同じである。他の action が返した場合は、記録した base の commit が、設定を持たない。人が決める |
 | `gh-host` `remote-mismatch` `repo-unreadable` `repository-mismatch` `no-permission` `no-actor` | 公開先を人が直す。直すのは、remote の URL、gh の host と認証、repo の権限である。別の主体へ切り替えない |
 | `issue-unreadable` `fetch-failed` | gh の認証、network、Issue の番号を確かめて、呼び直す |
 | `issue-not-open` `issue-untyped` | Issue の state か題が、決まりに合わない。Issue を開き直すか、題を直すかは、人が決める。`/scoping` へ戻す |

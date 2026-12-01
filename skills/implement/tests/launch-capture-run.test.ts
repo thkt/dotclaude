@@ -6,7 +6,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import {
-  CONFIG,
   CONTINUE_REPLY,
   type CaptureSetting,
   type Fixture,
@@ -69,7 +68,7 @@ const actionsOf = (out: RunOut): unknown[] => out.steps.map((step) => step.actio
 const continuesOf = (f: Fixture): Record<string, unknown>[] => launchRecord(worktreeOf(f)).continues as Record<string, unknown>[];
 
 function capturedFixture(setting: CaptureSetting, body: string): Fixture {
-  const f = fixture({ ...CONFIG, check: setting.check ?? "true", capture: settingOf(setting) });
+  const f = fixture({ check: setting.check ?? "true", capture: settingOf(setting) });
   writeFileSync(join(f.logs, "shot.png"), PNG);
   assert.equal(prepare(f).status, 0);
   fakeCapture(f, body);
