@@ -92,7 +92,7 @@ test("prepare builds the worktree from origin's commit after the fetch, even whe
   assert.equal(git(worktreeOf(f), "rev-parse", "HEAD"), pushed);
 });
 
-test("prepare reads no key of .dotagents.json other than capture, and succeeds when those keys have shapes no rule accepts", () => {
+test("prepare reads no key of .dotagents.json, and succeeds when its keys have shapes no rule accepts", () => {
   const f = fixture({ check: 1, ciChecks: [], repository: "other/name", remote: "nowhere", baseBranch: "-x", setup: "touch made-by-setup; exit 1" });
   const result = prepare(f);
   assert.equal(result.status, 0, result.stderr);

@@ -13,6 +13,7 @@ import {
   isolatedEnv,
   type Fixture,
   fixture,
+  commitToBase,
   fakeGh,
   fakeClaude,
   SESSION_REPLY,
@@ -675,4 +676,21 @@ test("after a publication, the implement prompt has the session commit on top of
   assert.equal(implementAt(f, "--fresh").status, 0);
   const [{ stdin }] = implementCalls(f);
   assert.ok(stdin.includes(commitLineOf(last)), stdin);
+});
+
+test("implement adds the capture step to the session prompt only when the worktree has a Playwright config file", () => {
+  const tokens = ["capture.spec", "CAPTURE_OUTPUT", "capture-media"];
+  const cases: [string, boolean][] = [
+    ["nested/playwright.config.mjs", true],
+    ["playwright.config.yaml", false],
+  ];
+  for (const [path, expected] of cases) {
+    const f = fixture();
+    commitToBase(f, { [path]: "export default {};\n" });
+    assert.equal(prepare(f).status, 0);
+    fakeClaude(f, COMMIT_CHANGE + SESSION_REPLY);
+    assert.equal(run(f, ["implement", "--worktree", worktreeOf(f)]).status, 0);
+    const stdin = readFileSync(join(f.logs, "stdin"), "utf8");
+    for (const token of tokens) assert.equal(stdin.includes(token), expected, `${path}: ${token}`);
+  }
 });

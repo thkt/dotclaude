@@ -6,8 +6,10 @@ import { join } from "node:path";
 import test from "node:test";
 import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import {
+  CONFIG,
   CONTINUE_REPLY,
-  type CaptureSetting,
+  PLAYWRIGHT_LAYOUT,
+  SPEC,
   type Fixture,
   IMPLEMENTED,
   PNG,
@@ -20,6 +22,7 @@ import {
   captureAt,
   capturing,
   continueWork,
+  commitToBase,
   fakeCapture,
   fakeContinuer,
   fakeRounds,
@@ -33,23 +36,26 @@ import {
   rewriteLaunch,
   runLaunch,
   signalWhileCommandWaits,
-  settingOf,
   shaped,
   worktreeOf,
   assertIncludesAll,
 } from "./_launch-fixture.ts";
 
-const assertCapturePrompt = (stdin: string, base: string, how: string, logTail: string): void =>
+const assertCapturePrompt = (stdin: string, base: string, how: string, logTail: string, location = [`\`${SPEC}\``, `\`${CONFIG}\``]): void => {
   assertIncludesAll(stdin, [
     "#42", "owner/repo",
     how,
     `CAPTURE_OUTPUT_BEGIN\n${logTail}\nCAPTURE_OUTPUT_END`,
-    '["fake-capture"]',
+    ...location,
     `git diff ${base}`,
     "Commit the change in this worktree before you finish.",
   ]);
+  assert.ok(!stdin.includes(".dotagents.json"), stdin);
+};
 
 const CLEAN_REVIEWS: Script = { self: [{ reply: shaped("self-1") }], independent: [{ reply: shaped("ind-1") }] };
+
+const SCREEN_IMPLEMENTED: Turn = { ...IMPLEMENTED, screen: true };
 
 const CONTINUED: Turn = { edit: true, commit: true, reply: { session_id: "s-1", result: "continued", total_cost_usd: 0.4, duration_ms: 800 } };
 
@@ -67,8 +73,9 @@ const actionsOf = (out: RunOut): unknown[] => out.steps.map((step) => step.actio
 
 const continuesOf = (f: Fixture): Record<string, unknown>[] => launchRecord(worktreeOf(f)).continues as Record<string, unknown>[];
 
-function capturedFixture(setting: CaptureSetting, body: string): Fixture {
-  const f = fixture({ check: setting.check ?? "true", capture: settingOf(setting) });
+function capturedFixture(body: string, layout: Record<string, string> = PLAYWRIGHT_LAYOUT): Fixture {
+  const f = fixture({ check: "true" });
+  if (Object.keys(layout).length > 0) commitToBase(f, layout);
   writeFileSync(join(f.logs, "shot.png"), PNG);
   assert.equal(prepare(f).status, 0);
   fakeCapture(f, body);
@@ -94,30 +101,30 @@ function ranOk(f: Fixture): RunOut {
   return runOut(result);
 }
 
-test("with a required capture, run implements, captures, and reviews in that order, completes accepted, and the capture step has action, ok, decision, and n", () => {
-  const f = capturedFixture({}, WRITE_PNG);
-  fakeRounds(f, { implement: [IMPLEMENTED], ...CLEAN_REVIEWS });
+test("with a screen change, run implements, captures, and reviews in that order, completes accepted, and the capture step has action, ok, decision, and n", () => {
+  const f = capturedFixture(WRITE_PNG);
+  fakeRounds(f, { implement: [SCREEN_IMPLEMENTED], ...CLEAN_REVIEWS });
   const out = ranOk(f);
   assert.deepEqual(actionsOf(out), ["implement", "capture", "review"]);
   assert.equal(out.verdict, "accepted");
   assert.deepEqual(out.steps[1], { action: "capture", ok: true, decision: "execute", n: 1 });
 });
 
-test("with a capture that is not required and a session that adds only a .md change, run has no capture step", () => {
-  const f = capturedFixture({ required: false }, WRITE_PNG);
+test("with a session that changes no capture-related file, run has no capture step", () => {
+  const f = capturedFixture(WRITE_PNG);
   fakeRounds(f, { implement: [{ ...IMPLEMENTED, edit: true }], ...CLEAN_REVIEWS });
   const out = ranOk(f);
   assert.deepEqual(actionsOf(out), ["implement", "review"]);
   assert.equal(out.verdict, "accepted");
 });
 
-test("after a repair, run captures again before the next review", () => {
-  const f = capturedFixture({}, WRITE_PNG);
+test("after a repair that changes a screen file, run captures again before the next review", () => {
+  const f = capturedFixture(WRITE_PNG);
   fakeRounds(f, {
-    implement: [IMPLEMENTED],
+    implement: [SCREEN_IMPLEMENTED],
     self: [REJECTED.self as Turn, { reply: judging("self-2", allStates("fixed")) }],
     independent: [REJECTED.independent as Turn, { reply: judging("ind-2", allStates("fixed")) }],
-    repair: [{ edit: true, commit: true, reply: { session_id: "s-1", result: "repaired", total_cost_usd: 0.25, duration_ms: 900 } }],
+    repair: [{ screen: true, commit: true, reply: { session_id: "s-1", result: "repaired", total_cost_usd: 0.25, duration_ms: 900 } }],
   });
   const out = ranOk(f);
   assert.deepEqual(actionsOf(out), ["implement", "capture", "review", "repair", "capture", "review"]);
@@ -125,8 +132,8 @@ test("after a repair, run captures again before the next review", () => {
 });
 
 test("when a capture fails and the resumed session fixes it, run continues with the capture prompt, captures again, and reviews", () => {
-  const f = capturedFixture({}, FAIL_ONCE);
-  recordingRounds(f, { implement: [IMPLEMENTED], continue: [CONTINUED], ...CLEAN_REVIEWS });
+  const f = capturedFixture(FAIL_ONCE);
+  recordingRounds(f, { implement: [SCREEN_IMPLEMENTED], continue: [CONTINUED], ...CLEAN_REVIEWS });
   const out = ranOk(f);
   assert.deepEqual(actionsOf(out), ["implement", "capture", "continue", "capture", "review"]);
   assert.deepEqual(out.steps[1], { action: "capture", ok: false, n: 1, reason: "capture-failed" });
@@ -141,8 +148,8 @@ test("when a capture fails and the resumed session fixes it, run continues with 
 });
 
 function stuckAfterFailedCapture(): { f: Fixture; out: Record<string, unknown> } {
-  const f = capturedFixture({}, ALWAYS_FAIL);
-  fakeRounds(f, { implement: [IMPLEMENTED], continue: [UNCHANGED], ...CLEAN_REVIEWS });
+  const f = capturedFixture(ALWAYS_FAIL);
+  fakeRounds(f, { implement: [SCREEN_IMPLEMENTED], continue: [UNCHANGED], ...CLEAN_REVIEWS });
   const out = assertStopped(runLaunch(f), "capture-failed");
   return { f, out };
 }
@@ -171,16 +178,41 @@ for (const [reason, body] of [
   ["invalid-capture", "exit 0\n"],
 ]) {
   test(`when the capture stops with ${reason}, run stops with ${reason} and its last step is the capture`, () => {
-    const f = capturedFixture({}, body);
-    fakeRounds(f, { implement: [IMPLEMENTED], ...CLEAN_REVIEWS });
+    const f = capturedFixture(body);
+    fakeRounds(f, { implement: [SCREEN_IMPLEMENTED], ...CLEAN_REVIEWS });
     const out = assertStopped(runLaunch(f), reason) as RunOut;
     assert.deepEqual(actionsOf(out), ["implement", "capture"]);
     assert.equal(out.steps[1].reason, reason);
   });
 }
 
+test("with a screen change and no Playwright config file, run calls capture once, which returns no_playwright, and then reviews and completes accepted", () => {
+  const f = capturedFixture(WRITE_PNG, {});
+  fakeRounds(f, { implement: [SCREEN_IMPLEMENTED], ...CLEAN_REVIEWS });
+  const out = ranOk(f);
+  assert.deepEqual(actionsOf(out), ["implement", "capture", "review"]);
+  assert.deepEqual(out.steps[1], { action: "capture", ok: true, decision: "no_playwright" });
+  assert.equal(out.verdict, "accepted");
+  assert.equal(launchRecord(worktreeOf(f)).captures, undefined);
+});
+
+test("when the repository has no capture spec, run resumes the session with the capture prompt naming the missing spec, and after the session adds the spec it captures and reviews", () => {
+  const f = capturedFixture(WRITE_PNG, { [CONFIG]: "export default {};\n" });
+  const addSpec: Turn = { ...CONTINUED, edit: false, spec: SPEC };
+  recordingRounds(f, { implement: [SCREEN_IMPLEMENTED], continue: [addSpec], ...CLEAN_REVIEWS });
+  const out = ranOk(f);
+  assert.deepEqual(actionsOf(out), ["implement", "capture", "continue", "capture", "review"]);
+  assert.deepEqual(out.steps[1], { action: "capture", ok: false, n: 1, reason: "capture-failed" });
+  assert.deepEqual(out.steps[3], { action: "capture", ok: true, decision: "execute", n: 2 });
+  assert.equal(out.verdict, "accepted");
+  const prompts = continuePromptsOf(f);
+  assert.equal(prompts.length, 1);
+  assertIncludesAll(prompts[0], ["before it started the capture", "launch.ts found no capture spec.", "could not find exactly one capture spec"]);
+  assert.ok(!prompts[0].includes(".dotagents.json"), prompts[0]);
+});
+
 test("continue on a done worktree whose last capture failed on the current tree resumes with the capture prompt and prints the capture number", () => {
-  const f = capturing({}, "echo out-1\necho out-2\nexit 1\n");
+  const f = capturing("echo out-1\necho out-2\nexit 1\n");
   assertStopped(captureAt(f), "capture-failed");
   fakeContinuer(f, CONTINUE_REPLY);
   const result = continueWork(f);
@@ -193,7 +225,7 @@ test("continue on a done worktree whose last capture failed on the current tree 
 });
 
 test("continue on a worktree changed and committed after a failed capture stops with nothing-to-continue and starts no claude", () => {
-  const f = capturing({}, ALWAYS_FAIL);
+  const f = capturing(ALWAYS_FAIL);
   assertStopped(captureAt(f), "capture-failed");
   writeFileSync(join(worktreeOf(f), "README.md"), "fixed after the capture\n");
   commitChange(f);
@@ -203,7 +235,7 @@ test("continue on a worktree changed and committed after a failed capture stops 
 });
 
 test("a failed capture without n is not an unrepaired failed capture, so continue stops with nothing-to-continue and run calls capture", () => {
-  const f = capturing({}, ALWAYS_FAIL);
+  const f = capturing(ALWAYS_FAIL);
   assertStopped(captureAt(f), "capture-failed");
   rewriteLaunch(f, (stored) => {
     const captures = [...(stored.captures as Record<string, unknown>[])];
@@ -221,7 +253,7 @@ test("a failed capture without n is not an unrepaired failed capture, so continu
 });
 
 test("continue after a capture command that ended by a signal says the command failed without an exit code", () => {
-  const f = capturing({}, "kill -KILL $$\n");
+  const f = capturing("kill -KILL $$\n");
   const failed = assertStopped(captureAt(f), "capture-failed");
   assert.equal(failed.exit_code, null);
   fakeContinuer(f, CONTINUE_REPLY);
@@ -230,8 +262,8 @@ test("continue after a capture command that ended by a signal says the command f
 });
 
 test("run ended by SIGTERM during a capture exits 143 with nothing on stdout and leaves no capture command or child", async () => {
-  const f = capturedFixture({}, 'echo $$ >> "$LOGS/capture-pids"\nsleep 60 &\necho $! >> "$LOGS/capture-pids"\nwait\n');
-  fakeRounds(f, { implement: [IMPLEMENTED], ...CLEAN_REVIEWS });
+  const f = capturedFixture('echo $$ >> "$LOGS/capture-pids"\nsleep 60 &\necho $! >> "$LOGS/capture-pids"\nwait\n');
+  fakeRounds(f, { implement: [SCREEN_IMPLEMENTED], ...CLEAN_REVIEWS });
   const result = await signalWhileCommandWaits(f, ["run", "--worktree", worktreeOf(f)], "capture-pids", 2);
   assert.equal(result.code, 143);
   assert.equal(result.stdout, "");

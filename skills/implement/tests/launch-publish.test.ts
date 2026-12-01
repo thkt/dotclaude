@@ -304,14 +304,14 @@ test("the first publication of a commit with an image and a video opens the pull
 });
 
 test("a media pull request stacked with a Markdown-only commit is edited once with every media attached", () => {
-  const f = withMedia({ required: false });
+  const f = withMedia();
   fakePublishGh(f);
   succeeded(f);
   addNotes(f);
   const out = succeeded(f);
   const edits = ghCallsOf(f, "edit");
   assert.equal(edits.length, 2);
-  assert.deepEqual(flagsOf(edits[1].args, "--attach"), ["media/list.png"]);
+  assert.deepEqual(flagsOf(edits[1].args, "--attach"), ["capture-media/list.png"]);
   assert.equal(out.pushed, true);
   assert.equal(out.created, false);
   assert.equal(out.attached, true);
@@ -319,7 +319,7 @@ test("a media pull request stacked with a Markdown-only commit is edited once wi
 });
 
 const mediaStackedAndPushed = (): Fixture => {
-  const f = withMedia({ required: false });
+  const f = withMedia();
   fakePublishGh(f);
   succeeded(f);
   addNotes(f);
@@ -328,7 +328,7 @@ const mediaStackedAndPushed = (): Fixture => {
 
 test("publish on a media commit already pushed edits nothing when the pull request body already has every media attached", () => {
   const f = mediaStackedAndPushed();
-  const attached = imageAttached(bodyText(f), "media/list.png", ASSET_A);
+  const attached = imageAttached(bodyText(f), "capture-media/list.png", ASSET_A);
   onOrigin(f, headOf(f), { number: 9, body: attached });
   const out = succeeded(f);
   assert.equal(ghCallsOf(f, "edit").length, 1);
@@ -343,7 +343,7 @@ test("publish on a media commit already pushed edits once with the media attache
   const out = succeeded(f);
   const edits = ghCallsOf(f, "edit");
   assert.equal(edits.length, 2);
-  assert.deepEqual(flagsOf(edits[1].args, "--attach"), ["media/list.png"]);
+  assert.deepEqual(flagsOf(edits[1].args, "--attach"), ["capture-media/list.png"]);
   assert.equal(out.pushed, false);
   assert.equal(out.attached, true);
 });
@@ -358,21 +358,21 @@ test("the first publication stops with pr-edit-failed when the attaching edit fa
 });
 
 test("a commit that adds a media to HEAD while publish runs is left out of the Media section and the attachments", () => {
-  const f = withMedia({});
+  const f = withMedia();
   fakePublishGh(f, {
     during: {
       call: "issue",
       index: 2,
-      shell: 'cp "$LOGS/shot.png" media/extra.png && git add media/extra.png && git commit -q -m extra',
+      shell: 'cp "$LOGS/shot.png" capture-media/extra.png && git add capture-media/extra.png && git commit -q -m extra',
     },
   });
   const commit = headOf(f);
   const out = succeeded(f);
   assert.notEqual(headOf(f), commit);
   const created = String(ghCallsOf(f, "create")[0].body);
-  assert.ok(created.includes("![media/list.png](media/list.png)"));
+  assert.ok(created.includes("![capture-media/list.png](capture-media/list.png)"));
   assert.ok(!created.includes("extra.png"));
-  assert.deepEqual(flagsOf(ghCallsOf(f, "edit")[0].args, "--attach"), ["media/list.png"]);
+  assert.deepEqual(flagsOf(ghCallsOf(f, "edit")[0].args, "--attach"), ["capture-media/list.png"]);
   assert.equal(out.commit, commit);
 });
 

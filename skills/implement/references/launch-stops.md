@@ -51,7 +51,7 @@ After a stop, do not continue with changed conditions or limits. Do not edit the
 | `capture-failed` | When `run` returned it, the capture failed and the implementation session changed nothing. Show the `log_tail` of the last element of `captures` in `launch.json` to the human. Whether to call `capture` directly, the human decides. When `capture` returned it, call `run`. `run` has the implementation session fix it |
 | `commit-failed` | `launch.ts` could not commit the capture media or the restacked change. Show the git output in `detail` to the human. After the cause is fixed, call `run`. `run` has the implementation session commit |
 | `source-changed` | The capture command wrote a file to the worktree. Do not call `run`. What to do with the written file, the human decides |
-| `capture-media-ignored` `invalid-capture` | The capture definition or the `capture` of `.dotagents.json` does not meet the rules. Show `detail` to the human. Whether to change the setting, the human decides |
+| `capture-media-ignored` `invalid-capture` | The capture media do not meet the rules. git ignores `capture-media/`, or the capture output is not media. Show `detail` to the human. How to fix it, the human decides |
 
 ## Publishing
 

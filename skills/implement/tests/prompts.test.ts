@@ -20,16 +20,19 @@ const ONTO = "c".repeat(40);
 const NOT_DONE = "HEAD of the worktree /w is 1234567, which is neither the commit to stack the change on nor a single commit on top of it.";
 const TEXT = { title: "[Feature] Add it's flag", body: "Body." };
 const COMMIT = { onto: ONTO, message: commitMessageOf(ISSUE, TEXT.title) };
+const LOCATION = { spec: "apps/web/e2e/capture.spec.ts", config: "apps/web/playwright.config.ts" };
+const CAPTURE_TOKENS = ["capture.spec", "CAPTURE_OUTPUT", "capture-media"];
 
 const changingPrompts: [string, string][] = [
-  ["implement", promptFor(ISSUE, "o/r", TEXT, COMMIT)],
+  ["implement", promptFor(ISSUE, "o/r", TEXT, COMMIT, false)],
+  ["implement with Playwright", promptFor(ISSUE, "o/r", TEXT, COMMIT, true)],
   ["resume", resumePrompt(ISSUE, "o/r", TEXT, BASE, COMMIT)],
   ["repair", repairPrompt(ISSUE, BASE, "{}", COMMIT)],
   ["reread", rereadPrompt(ISSUE, "o/r", TEXT, BASE, COMMIT)],
   ["continue", continuePrompt(ISSUE, "o/r", BASE, COMMIT, NOT_DONE)],
   [
     "capture",
-    captureFailedPrompt({ issue: ISSUE, repository: "o/r", base: BASE, commit: COMMIT, how: "with exit code 1", logTail: "", command: "[]" }),
+    captureFailedPrompt({ issue: ISSUE, repository: "o/r", base: BASE, commit: COMMIT, how: "with exit code 1", logTail: "", location: LOCATION }),
   ],
 ];
 
@@ -73,4 +76,27 @@ test("the self-review and independent-review prompts forbid the commit and carry
     assert.ok(prompt.includes("Do not commit."), prompt);
     assert.ok(!prompt.includes("git commit"), prompt);
   }
+});
+
+test("the implement prompt has a capture step that names capture.spec, CAPTURE_OUTPUT, and capture-media only when the worktree has a Playwright config file", () => {
+  const withPlaywright = promptFor(ISSUE, "o/r", TEXT, COMMIT, true);
+  for (const token of CAPTURE_TOKENS) assert.ok(withPlaywright.includes(token), token);
+  const steps = withPlaywright.split("\n").filter((line) => /^\d+\. /.test(line));
+  assert.equal(steps.length, 4);
+  assert.ok(steps[2].startsWith("3. ") && steps[2].includes("capture.spec"), steps[2]);
+  const without = promptFor(ISSUE, "o/r", TEXT, COMMIT, false);
+  for (const token of CAPTURE_TOKENS) assert.ok(!without.includes(token), token);
+});
+
+test("the capture prompt names the spec and config paths when launch.ts found them, says when it did not, and never names .dotagents.json", () => {
+  const input = { issue: ISSUE, repository: "o/r", base: BASE, commit: COMMIT, how: "with exit code 1", logTail: "tail" };
+  const found = captureFailedPrompt({ ...input, location: LOCATION });
+  assert.ok(found.includes(`\`${LOCATION.spec}\``), found);
+  assert.ok(found.includes(`\`${LOCATION.config}\``), found);
+  assert.ok(found.includes("outside the sandbox"), found);
+  assert.ok(!found.includes(".dotagents.json"), found);
+  const missing = captureFailedPrompt({ ...input, location: null });
+  assert.ok(missing.includes("could not find exactly one capture spec"), missing);
+  assert.ok(!missing.includes(LOCATION.spec), missing);
+  assert.ok(!missing.includes(".dotagents.json"), missing);
 });

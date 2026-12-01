@@ -51,7 +51,7 @@
 | `capture-failed` | `run` が返した場合は、撮影が落ち、実装の session が何も変えなかった。`launch.json` の `captures` の末尾の `log_tail` を人に示す。`capture` を直に呼ぶかは、人が決める。`capture` が返した場合は、`run` を呼ぶ。`run` が、実装の session に直させる |
 | `commit-failed` | `launch.ts` が、撮影の media か、積み直した変更を commit できなかった。`detail` の git の出力を人に示す。原因を直した後に `run` を呼ぶ。`run` が、実装の session に commit させる |
 | `source-changed` | 撮影の command が、worktree に file を書いた。`run` を呼ばない。書かれた file をどうするかは、人が決める |
-| `capture-media-ignored` `invalid-capture` | 撮影の定義か、`.dotagents.json` の `capture` が、決まりに合わない。`detail` を人に示す。設定を変えるかは、人が決める |
+| `capture-media-ignored` `invalid-capture` | 撮影の媒体が、決まりに合わない。git が `capture-media/` を無視しているか、撮影の出力が媒体でない。`detail` を人に示す。どう直すかは、人が決める |
 
 ## 公開
 

@@ -58,18 +58,6 @@ export const writeLaunch = (path: string, value: unknown): void => writeFileSync
 
 export const gateAt = (worktree: string): GateLocation | null => (existsSync(worktree) ? gateLocation(worktree) : null);
 
-export const isCommandArgv = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.length > 0 && value.every((part) => typeof part === "string") && value[0].trim() !== "";
-
-const isRepoRelative =(path: unknown): boolean =>
-  nonEmpty(path) && !path.startsWith("/") && !path.split("/").includes("..");
-
-export const isCapture = (value: unknown): boolean => {
-  if (value === null) return true;
-  const capture = objectOf(value);
-  return capture !== null && isCommandArgv(capture.command) && isRepoRelative(capture.destination) && typeof capture.required === "boolean";
-};
-
 type ViewedIssue = Record<string, unknown> & { title: string; state: string };
 
 export const viewIssue = (issue: number, repository: string, fields: string, cwd: string): ViewedIssue | string => {
