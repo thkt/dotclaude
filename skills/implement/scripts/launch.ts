@@ -83,6 +83,19 @@ const fetchSubmodules = (worktree: string): string | null => {
   return run.status === 0 ? null : `git submodule update --init --recursive ${exitOf(run)}`;
 };
 
+const INSTALL_BY_LOCKFILE: [string, string, string[]][] = [
+  ["bun.lock", "bun", ["install", "--frozen-lockfile", "--ignore-scripts"]],
+  ["package-lock.json", "npm", ["ci", "--ignore-scripts"]],
+];
+
+const installDependencies = (worktree: string): string | null => {
+  const found = INSTALL_BY_LOCKFILE.find(([lockfile]) => existsSync(join(worktree, lockfile)));
+  if (found === undefined) return null;
+  const [, file, args] = found;
+  const run = runShown(file, args, worktree);
+  return run.status === 0 ? null : `${[file, ...args].join(" ")} ${exitOf(run)}`;
+};
+
 interface PrepareCall {
   repo: string;
   issue: number;
@@ -187,6 +200,8 @@ const prepare = (argv: string[]): Result | null => {
   const kept = `The worktree ${worktree} and the branch ${branch} are left in place.`;
   const submoduleFailure = fetchSubmodules(worktree);
   if (submoduleFailure !== null) return prepareStop(issue, "submodule-failed", `${submoduleFailure}. ${kept}`);
+  const installFailure = installDependencies(worktree);
+  if (installFailure !== null) return prepareStop(issue, "install-failed", `${installFailure}. ${kept}`);
   const gate = gateLocation(worktree);
   if (gate === null) return prepareStop(issue, "worktree-failed", `git could not locate the record directory of ${worktree}. ${kept}`);
   mkdirSync(gate.dir, { recursive: true });

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { type SpawnSyncReturns } from "node:child_process";
+import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,6 +13,7 @@ import {
   remotesOf,
   digestOf,
   git,
+  isolatedEnv,
   commitFile,
   type Fixture,
   fixture,
@@ -474,6 +475,72 @@ test("prepare stops with submodule-failed when git cannot fetch the submodule, l
   assert.ok(String(out.detail).includes("git submodule update --init --recursive exited"), String(out.detail));
   assert.ok(!existsSync(launchPathOf(f)), "launch.json is not recorded");
 });
+
+type PackageManager = "bun" | "npm";
+
+const LOCK_ONLY: Record<PackageManager, string[]> = {
+  bun: ["install", "--lockfile-only"],
+  npm: ["install", "--package-lock-only"],
+};
+
+function writePackage(dir: string, name: string, dependencies: Record<string, string> = {}): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, version: "1.0.0", dependencies })}\n`);
+}
+
+function fixtureWithLockfile(manager: PackageManager, inLockfile = true): Fixture {
+  const f = fixture();
+  writePackage(join(f.repo, "dep"), "dep");
+  writePackage(f.repo, "app", { dep: "file:./dep" });
+  writeFileSync(join(f.repo, ".gitignore"), "node_modules\n");
+  const locked = spawnSync(manager, LOCK_ONLY[manager], { cwd: f.repo, env: isolatedEnv(), encoding: "utf8" });
+  assert.equal(locked.status, 0, locked.stderr);
+  if (!inLockfile) {
+    writePackage(join(f.repo, "extra"), "extra");
+    writePackage(f.repo, "app", { dep: "file:./dep", extra: "file:./extra" });
+  }
+  git(f.repo, "add", "-A");
+  git(f.repo, "commit", "-q", "-m", "add package");
+  git(f.repo, "push", "-q", "origin", "main");
+  return f;
+}
+
+test("prepare installs nothing into the worktree when the repo has neither bun.lock nor package-lock.json", () => {
+  const f = fixture();
+  const result = prepare(f);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(!existsSync(join(worktreeOf(f), "node_modules")), "the worktree has no node_modules");
+});
+
+for (const [manager, lockfile] of [["bun", "bun.lock"], ["npm", "package-lock.json"]] as const) {
+  test(`prepare installs the dependencies from ${lockfile} into the worktree, leaves its status clean, and records launch.json`, () => {
+    const f = fixtureWithLockfile(manager);
+    const result = prepare(f);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(outputOf(result).ok, true);
+    const worktree = worktreeOf(f);
+    assert.ok(existsSync(join(worktree, lockfile)), `the worktree has ${lockfile}`);
+    assert.ok(existsSync(join(worktree, "node_modules", "dep", "package.json")), "the dependency is installed");
+    assert.equal(git(worktree, "status", "--porcelain"), "");
+    assert.ok(existsSync(launchPathOf(f)), "launch.json is recorded");
+  });
+}
+
+for (const [manager, lockfile, command] of [
+  ["bun", "bun.lock", "bun install --frozen-lockfile --ignore-scripts exited"],
+  ["npm", "package-lock.json", "npm ci --ignore-scripts exited"],
+] as const) {
+  test(`prepare stops with install-failed when package.json has a dependency missing from ${lockfile}, leaves the worktree and branch, and records no launch.json`, () => {
+    const f = fixtureWithLockfile(manager, false);
+    const out = assertStopped(prepare(f), "install-failed");
+    const worktree = worktreeOf(f);
+    assert.ok(existsSync(worktree), "the worktree is left");
+    assert.equal(branchOf(f).replace(/^[*+ ]+/, ""), `feat/${ISSUE}-publish-gate-ts`);
+    assert.ok(String(out.detail).includes(worktree), "the detail names where the worktree is left");
+    assert.ok(String(out.detail).includes(command), String(out.detail));
+    assert.ok(!existsSync(launchPathOf(f)), "launch.json is not recorded");
+  });
+}
 
 test("prepare records issue_digest as the sha256 of the title, body, and state that gh returned", () => {
   const f = fixture();
