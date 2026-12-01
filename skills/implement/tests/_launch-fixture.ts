@@ -1250,6 +1250,7 @@ if (plan.during && plan.during.call === call && plan.during.index === index) {
 }
 const record = (body) => fs.writeFileSync(s.logs + "/gh-" + call + "-" + index + ".json", JSON.stringify({ args, cwd: process.cwd(), body }));
 const bodyFile = flag("--body-file");
+const stored = (body) => body.split("\\\\u0000").join("\\\\^@");
 const fail = () => {
   process.stderr.write("gh " + call + "  failed\\n   on purpose\\n");
   process.exit(1);
@@ -1282,7 +1283,7 @@ if (call === "issue") {
   const body = fs.readFileSync(bodyFile, "utf8");
   record(body);
   const remember = () => {
-    state.pr = { number: 9, body };
+    state.pr = { number: 9, body: stored(body) };
     save();
   };
   if ((plan.failCreate || []).includes(index)) {
@@ -1303,7 +1304,7 @@ if (call === "issue") {
       const attached = /\\.(mp4|webm)$/i.test(path) ? s.video : "![" + path + "](" + s.image + ")";
       text = text.split("![" + path + "](" + path + ")").join(attached);
     });
-    state.pr = { ...state.pr, body: text };
+    state.pr = { ...state.pr, body: stored(text) };
     save();
   }
 } else {

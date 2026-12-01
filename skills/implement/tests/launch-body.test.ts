@@ -227,6 +227,14 @@ test("body replaces paths under the worktree and the repo root, file:///, ~/, an
   assert.equal(bodyText(f), expectedBody({ commit: headOf(f), code: expected }));
 });
 
+test("body writes the NUL escape of a review text as the caret notation GitHub stores, and leaves no NUL escape", () => {
+  const f = committed();
+  rewriteLastIndependent(f, (independent) => ({ ...independent, assessments: { ...ASSESSMENTS, code: "keeps \\u0000list as is" } }));
+  const text = bodyText(f);
+  assert.ok(text.includes("keeps \\^@list as is"), text);
+  assert.ok(!text.includes("\\u0000"), text);
+});
+
 test("body stops with the reason and detail publishable gives when the worktree is not prepared, not accepted, or not done, and writes no file", () => {
   const cases: [string, () => Fixture, string | null][] = [
     ["not-prepared", fixture, null],
