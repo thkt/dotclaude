@@ -194,21 +194,6 @@ const installMedia = (output: string, worktree: string, destination: string): { 
   return { outcome: "invalid_media", stop: { reason: "invalid-capture", detail: `The capture output ${output} was not installed: ${reason}` } };
 };
 
-interface Shooting {
-  worktree: string;
-  root: string;
-  launchPath: string;
-  launch: Launch;
-  stored: Record<string, unknown>;
-  captures: unknown[];
-  destination: string;
-  decision: CaptureDecision;
-  tree: string;
-  n: number;
-  output: string;
-  timeoutMs: number;
-}
-
 const commitArgsOf = (worktree: string, launch: Launch, stored: Record<string, unknown>): string[] | Problem => {
   const head = runQuiet("git", ["rev-parse", "HEAD"], worktree);
   if (head.status !== 0) return { reason: "commit-failed", detail: outputOf(head) };
@@ -228,33 +213,15 @@ const commitMedia = (worktree: string, launch: Launch, stored: Record<string, un
   return null;
 };
 
-const settleShot = async (shot: Shot, { worktree, root, launchPath, launch, stored, captures, destination, decision, tree, n, output, timeoutMs }: Shooting): Promise<Result> => {
-  const exitCode = shot.timedOut ? null : shot.code;
-  const record = (outcome: string, extra: Record<string, unknown> = {}) => {
-    const entry = { n, tree, output, outcome, exit_code: exitCode, log_tail: outcome === "passed" ? "" : logTailOf(shot.text), ...extra, at: new Date().toISOString() };
-    writeLaunch(launchPath, { ...stored, captures: [...captures, entry] });
-    return entry;
-  };
-  const stopAfterStart = (outcome: string, { reason, detail }: Problem) => {
-    const entry = record(outcome);
-    return stopped("capture", reason, detail, { tree, n, output, exit_code: entry.exit_code, log_tail: entry.log_tail });
-  };
-
-  const shotResult = shotOutcomeOf(shot, tree, treeHash(root), timeoutMs);
-  if (shotResult.stop !== null) return stopAfterStart(shotResult.outcome, shotResult.stop);
-  const media = installMedia(output, worktree, destination);
-  if ("stop" in media) return stopAfterStart(media.outcome, media.stop);
-  const installed = treeHash(root);
-  if (installed === null) {
-    const detail = `The working tree of ${worktree} has no tree id after the media were installed.`;
-    return stopAfterStart("unavailable", { reason: "capture-unavailable", detail });
+const takeShot = async (worktree: string, command: string[], output: string, timeoutMs: number): Promise<Shot | { error: string }> => {
+  if (!statSync(join(HARNESS, "scripts"), { throwIfNoEntry: false })?.isDirectory()) {
+    return { error: `The capture adapter directory ${HARNESS}/scripts does not exist.` };
   }
-  const { files } = media;
-  record("passed", { files, installed });
-  if (installed === tree) return { action: "capture", ok: true, decision, tree, n, output, files, installed };
-  const uncommitted = commitMedia(worktree, launch, stored);
-  if (uncommitted !== null) return stopped("capture", uncommitted.reason, uncommitted.detail, { tree, n, output, files, installed });
-  return { action: "capture", ok: true, decision, tree, n, output, files, installed };
+  const unprepared = setAsideOutput(output);
+  if (unprepared !== null) return { error: `The capture output directory ${output} could not be prepared: ${unprepared}` };
+  const argv = [...command.map((part) => part.replaceAll("{harness}", HARNESS)), output];
+  const shot = await runInGroup(argv, worktree, timeoutMs);
+  return "error" in shot ? { error: `The capture command could not start: ${shot.error}` } : shot;
 };
 
 export const capture = async ({ worktree }: WorktreeCall): Promise<Result> => {
@@ -279,17 +246,35 @@ export const capture = async ({ worktree }: WorktreeCall): Promise<Result> => {
 
   const n = nextCaptureNumber(captures);
   const output = `${worktree}-capture-${n}`;
-  if (!statSync(join(HARNESS, "scripts"), { throwIfNoEntry: false })?.isDirectory()) {
-    return stop("capture-unavailable", `The capture adapter directory ${HARNESS}/scripts does not exist.`);
-  }
-  const unprepared = setAsideOutput(output);
-  if (unprepared !== null) return stop("capture-unavailable", `The capture output directory ${output} could not be prepared: ${unprepared}`);
   const timeoutMs = captureTimeoutMs();
-  const argv = [...config.command.map((part) => part.replaceAll("{harness}", HARNESS)), output];
-  const shot = await runInGroup(argv, worktree, timeoutMs);
-  if ("error" in shot) return stop("capture-unavailable", `The capture command could not start: ${shot.error}`);
+  const shot = await takeShot(worktree, config.command, output, timeoutMs);
+  if ("error" in shot) return stop("capture-unavailable", shot.error);
 
-  return settleShot(shot, { worktree, root: gate.root, launchPath, launch, stored, captures, destination: config.destination, decision, tree, n, output, timeoutMs });
+  const exitCode = shot.timedOut ? null : shot.code;
+  const record = (outcome: string, extra: Record<string, unknown> = {}) => {
+    const entry = { n, tree, output, outcome, exit_code: exitCode, log_tail: outcome === "passed" ? "" : logTailOf(shot.text), ...extra, at: new Date().toISOString() };
+    writeLaunch(launchPath, { ...stored, captures: [...captures, entry] });
+    return entry;
+  };
+  const stopAfterStart = (outcome: string, { reason, detail }: Problem) => {
+    const entry = record(outcome);
+    return stop(reason, detail, { tree, n, output, exit_code: entry.exit_code, log_tail: entry.log_tail });
+  };
+
+  const shotResult = shotOutcomeOf(shot, tree, treeHash(gate.root), timeoutMs);
+  if (shotResult.stop !== null) return stopAfterStart(shotResult.outcome, shotResult.stop);
+  const media = installMedia(output, worktree, config.destination);
+  if ("stop" in media) return stopAfterStart(media.outcome, media.stop);
+  const installed = treeHash(gate.root);
+  if (installed === null) {
+    const detail = `The working tree of ${worktree} has no tree id after the media were installed.`;
+    return stopAfterStart("unavailable", { reason: "capture-unavailable", detail });
+  }
+  const { files } = media;
+  record("passed", { files, installed });
+  const uncommitted = installed === tree ? null : commitMedia(worktree, launch, stored);
+  if (uncommitted !== null) return stop(uncommitted.reason, uncommitted.detail, { tree, n, output, files, installed });
+  return { action: "capture", ok: true, decision, tree, n, output, files, installed };
 };
 
 export const endCapture = () => {

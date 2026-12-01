@@ -434,13 +434,52 @@ const repairLine = (entry: unknown): string => {
   return JSON.stringify({ key, side, location, condition, problem, action, reopened });
 };
 
+type ResumedRound =
+  | { action: "repair"; reviewRound: unknown }
+  | { action: "reread" }
+  | { action: "continue"; failed?: Record<string, unknown> };
+
+const resumeRound = async (
+  call: WorktreeCall, prepared: Prepared & { implemented: string }, prompt: string, before: string | null, round: ResumedRound,
+): Promise<Result> => {
+  const { action } = round;
+  const { gate, stored, launch, launchPath, implemented } = prepared;
+  const reply = sessionReplyOf(await resumeImplementing(call, prompt, implemented));
+  if (typeof reply === "string") return stopped(action, "child-failed", reply);
+
+  const problem = settledOf(call.worktree, stored, launch);
+  const tree = treeHash(gate.root);
+  const key = `${action}s`;
+  const earlier = listOf(stored, key);
+  const record = {
+    round: earlier.length + 1,
+    ...(round.action === "repair" ? { review_round: round.reviewRound } : {}),
+    session_id: reply.session_id,
+    tree,
+    changed: tree !== before,
+    ...(action === "reread" ? { issue_digest: launch.issue_digest } : {}),
+    ...(round.action === "continue" && round.failed ? { capture: round.failed.n } : {}),
+  };
+  if (action !== "reread" || problem === null) {
+    const entry = {
+      ...record,
+      ...(action === "continue" ? { done: problem === null } : {}),
+      reply: typeof reply.result === "string" ? reply.result : "",
+      at: new Date().toISOString(),
+    };
+    writeLaunch(launchPath, { ...stored, [key]: [...earlier, entry] });
+  }
+  const shown = { ...record, ...shownOf(reply) };
+  return problem ? stopped(action, problem.reason, problem.detail, shown) : { action, ok: true, ...shown };
+};
+
 export const repair = async (call: WorktreeCall): Promise<Result> => {
   const { worktree } = call;
   const stop = stopped.bind(null, "repair");
 
   const prepared = implementedAt(worktree);
   if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
-  const { gate, launchPath, stored, launch, implemented } = prepared;
+  const { gate, stored, launch } = prepared;
   const reviews = stored.reviews;
   if (!Array.isArray(reviews) || reviews.length === 0) {
     return stop("not-reviewed", `launch.json of ${worktree} has no review record.`);
@@ -464,23 +503,7 @@ export const repair = async (call: WorktreeCall): Promise<Result> => {
   if ("reason" in issueText) return stop(issueText.reason, issueText.detail);
 
   const prompt = repairPrompt(launch.issue, launch.base, required.map(repairLine).join("\n"), commitTargetOf(stored, launch, issueText));
-  const reply = sessionReplyOf(await resumeImplementing(call, prompt, implemented));
-  if (typeof reply === "string") return stop("child-failed", reply);
-
-  const unsettled = settledOf(worktree, stored, launch);
-  const tree = treeHash(gate.root);
-  const earlier = listOf(stored, "repairs");
-  const record = {
-    round: earlier.length + 1,
-    review_round: last.round,
-    session_id: reply.session_id,
-    tree,
-    changed: tree !== before,
-  };
-  writeLaunch(launchPath, { ...stored, repairs: [...earlier, { ...record, reply: typeof reply.result === "string" ? reply.result : "", at: new Date().toISOString() }] });
-  const shown = { ...record, ...shownOf(reply) };
-  if (unsettled !== null) return stop(unsettled.reason, unsettled.detail, shown);
-  return { action: "repair", ok: true, ...shown };
+  return resumeRound(call, prepared, prompt, before, { action: "repair", reviewRound: last.round });
 };
 
 export const agree = ({ worktree }: WorktreeCall): Result => {
@@ -512,7 +535,7 @@ export const reread = async (call: WorktreeCall): Promise<Result> => {
 
   const prepared = implementedAt(worktree);
   if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
-  const { gate, launchPath, stored, launch, implemented } = prepared;
+  const { gate, stored, launch } = prepared;
   if (readDigestOf(stored) === launch.issue_digest) {
     return stop("nothing-to-reread", `The implementing session of ${worktree} has already read the agreed version of Issue #${launch.issue}.`);
   }
@@ -521,23 +544,7 @@ export const reread = async (call: WorktreeCall): Promise<Result> => {
 
   const before = treeHash(gate.root);
   const prompt = rereadPrompt(launch.issue, launch.repository, issueText, launch.base, commitTargetOf(stored, launch, issueText));
-  const reply = sessionReplyOf(await resumeImplementing(call, prompt, implemented));
-  if (typeof reply === "string") return stop("child-failed", reply);
-
-  const unsettled = settledOf(worktree, stored, launch);
-  const tree = treeHash(gate.root);
-  const earlier = listOf(stored, "rereads");
-  const record = {
-    round: earlier.length + 1,
-    session_id: reply.session_id,
-    tree,
-    changed: tree !== before,
-    issue_digest: launch.issue_digest,
-  };
-  const shown = { ...record, ...shownOf(reply) };
-  if (unsettled !== null) return stop(unsettled.reason, unsettled.detail, shown);
-  writeLaunch(launchPath, { ...stored, rereads: [...earlier, { ...record, reply: typeof reply.result === "string" ? reply.result : "", at: new Date().toISOString() }] });
-  return { action: "reread", ok: true, ...shown };
+  return resumeRound(call, prepared, prompt, before, { action: "reread" });
 };
 
 interface Unrepaired {
@@ -567,7 +574,7 @@ export const continueWork = async (call: WorktreeCall): Promise<Result> => {
 
   const prepared = implementedAt(worktree);
   if ("reason" in prepared) return stop(prepared.reason, prepared.detail);
-  const { gate, launchPath, stored, launch, implemented } = prepared;
+  const { gate, stored, launch } = prepared;
   const restacked = restack(worktree, stored, launch);
   if (restacked !== null) return stop(restacked.reason, restacked.detail);
   const state = worktreeStateOf(worktree, stored, launch);
@@ -582,24 +589,7 @@ export const continueWork = async (call: WorktreeCall): Promise<Result> => {
   const before = treeHash(gate.root);
   const commit = commitTargetOf(stored, launch, issueText);
   const prompt = state.done ? capturePromptOf(launch, commit, unrepaired as Unrepaired) : continuePrompt(launch.issue, launch.repository, launch.base, commit, state.detail);
-  const reply = sessionReplyOf(await resumeImplementing(call, prompt, implemented));
-  if (typeof reply === "string") return stop("child-failed", reply);
-
-  const unsettled = settledOf(worktree, stored, launch);
-  const tree = treeHash(gate.root);
-  const earlier = listOf(stored, "continues");
-  const record = {
-    round: earlier.length + 1,
-    session_id: reply.session_id,
-    tree,
-    changed: tree !== before,
-    ...(unrepaired === null ? {} : { capture: unrepaired.failed.n }),
-  };
-  const done = unsettled === null;
-  writeLaunch(launchPath, { ...stored, continues: [...earlier, { ...record, done, reply: typeof reply.result === "string" ? reply.result : "", at: new Date().toISOString() }] });
-  const shown = { ...record, ...shownOf(reply) };
-  if (unsettled !== null) return stop(unsettled.reason, unsettled.detail, shown);
-  return { action: "continue", ok: true, ...shown };
+  return resumeRound(call, prepared, prompt, before, { action: "continue", failed: unrepaired?.failed });
 };
 
 type StepAction = "implement" | "reread" | "review" | "repair" | "continue" | "capture";
