@@ -13,40 +13,7 @@ import {
 } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { isMainModule } from "../../_lib/entry-point.ts";
-
-const MEDIA_NAME = /\.(png|jpe?g|webp|mp4|webm)$/i;
-
-function mediaSignature(name: string, bytes: Buffer): boolean {
-  if (/\.png$/i.test(name))
-    return bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"));
-  if (/\.jpe?g$/i.test(name)) return bytes.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex"));
-  if (/\.webp$/i.test(name))
-    return bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
-  if (/\.mp4$/i.test(name)) return bytes.toString("ascii", 4, 8) === "ftyp";
-  return /\.webm$/i.test(name) && bytes.subarray(0, 4).equals(Buffer.from("1a45dfa3", "hex"));
-}
-
-function inspectOutput(
-  output: string,
-): { reason: string } | { files: { name: string; size: number; sha256: string }[] } {
-  const names = readdirSync(output).sort();
-  if (!names.length) return { reason: "Capture succeeded without required media" };
-  const files = [];
-  for (const name of names) {
-    const file = resolve(output, name);
-    if (!MEDIA_NAME.test(name) || !lstatSync(file).isFile())
-      return { reason: `Invalid capture output: ${name}` };
-    const bytes = readFileSync(file);
-    if (bytes.length <= 12 || !mediaSignature(name, bytes))
-      return { reason: `Invalid capture media: ${name}` };
-    files.push({
-      name,
-      size: bytes.length,
-      sha256: createHash("sha256").update(bytes).digest("hex"),
-    });
-  }
-  return { files };
-}
+import { isCaptureMedia, MEDIA_FILE } from "../harness/scripts/shared/media.ts";
 
 function resolveDestination(
   worktree: string,
@@ -78,13 +45,29 @@ export function main(argv: string[]): number {
   };
   if (!output || !worktree || !destination)
     return fail("Usage: install-media.ts <output> <worktree> <destination>");
-  const inspected = inspectOutput(output);
-  if ("reason" in inspected) return fail(inspected.reason);
-  const target = resolveDestination(worktree, destination, inspected.files[0].name);
+
+  const names = readdirSync(output).sort();
+  if (!names.length) return fail("Capture succeeded without required media");
+  const files = [];
+  for (const name of names) {
+    const file = resolve(output, name);
+    if (!MEDIA_FILE.test(name) || !lstatSync(file).isFile())
+      return fail(`Invalid capture output: ${name}`);
+    const bytes = readFileSync(file);
+    if (!isCaptureMedia(name, bytes))
+      return fail(`Invalid capture media: ${name}`);
+    files.push({
+      name,
+      size: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    });
+  }
+
+  const target = resolveDestination(worktree, destination, files[0].name);
   if ("reason" in target) return fail(target.reason);
   rmSync(target.path, { recursive: true, force: true });
   cpSync(output, target.path, { recursive: true });
-  process.stdout.write(`${JSON.stringify({ ok: true, files: inspected.files })}\n`);
+  process.stdout.write(`${JSON.stringify({ ok: true, files })}\n`);
   return 0;
 }
 
