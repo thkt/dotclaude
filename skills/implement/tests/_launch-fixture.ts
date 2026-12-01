@@ -146,6 +146,13 @@ function reused<A extends unknown[]>(name: string, build: (...args: A) => Fixtur
   };
 }
 
+const FAKE_ADAPTER_SOURCE = `import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+const ran = spawnSync(join(dirname(process.argv[1]), "fake-capture"), process.argv.slice(2), { stdio: "inherit" });
+if (ran.signal) process.kill(process.pid, ran.signal);
+process.exit(ran.status ?? 1);
+`;
+
 export const fixture = reused("fixture", (config: Record<string, unknown> | null = null): Fixture => {
   const f = layoutOf(newRoot());
   mkdirSync(f.bin);
@@ -160,6 +167,7 @@ export const fixture = reused("fixture", (config: Record<string, unknown> | null
   git(f.repo, "push", "-q", "origin", "main");
   fakeGh(f, ISSUE_REPLY);
   fakeGit(f, DEFAULT_REMOTES);
+  writeFileSync(join(f.bin, FAKE_ADAPTER), FAKE_ADAPTER_SOURCE);
   return f;
 });
 
@@ -256,16 +264,22 @@ const COMMIT_IN_SESSION = `const commitChange = () => {
   spawnSync("git", args, { stdio: "ignore" });
 };`;
 
+export const FAKE_ADAPTER = "fake-adapter.mjs";
+
+const launchEnv = (f: Fixture, extra: Record<string, string> = {}): NodeJS.ProcessEnv =>
+  isolatedEnv({
+    PATH: `${f.bin}:${process.env.PATH}`,
+    LOGS: f.logs,
+    NODE: process.execPath,
+    LAUNCH_CAPTURE_ADAPTER: join(f.bin, FAKE_ADAPTER),
+    ...extra,
+  });
+
 export function run(f: Fixture, args: string[], env: Record<string, string> = {}): SpawnSyncReturns<string> {
   return spawnSync(SCRIPT, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
-    env: isolatedEnv({
-      PATH: `${f.bin}:${process.env.PATH}`,
-      LOGS: f.logs,
-      NODE: process.execPath,
-      ...env,
-    }),
+    env: launchEnv(f, env),
   });
 }
 
@@ -515,6 +529,8 @@ export interface Turn {
   reply?: Record<string, unknown> | string;
   exit?: number;
   edit?: boolean;
+  screen?: boolean;
+  spec?: string;
   commit?: boolean;
   issue?: Record<string, unknown>;
 }
@@ -554,6 +570,8 @@ fs.appendFileSync(log, role + " " + JSON.stringify(args) + "\\n");
 const turn = (JSON.parse(fs.readFileSync(logs + "/script.json", "utf8"))[role] || [])[index] || {};
 ${COMMIT_IN_SESSION}
 if (turn.edit) fs.appendFileSync("README.md", role + " " + index + "\\n");
+if (turn.screen) fs.appendFileSync("app.tsx", role + " " + index + "\\n");
+if (turn.spec) fs.writeFileSync(turn.spec, "spec " + role + " " + index + "\\n");
 if (turn.commit) commitChange();
 if (turn.issue) fs.writeFileSync(logs + "/gh-reply.json", JSON.stringify(turn.issue));
 if (turn.reply !== undefined) process.stdout.write(typeof turn.reply === "string" ? turn.reply : JSON.stringify({ type: "result", ...turn.reply }));
@@ -635,7 +653,7 @@ export async function signalWhileClaudeWaits(f: Fixture, args: string[], signal:
   fakeHangingClaude(f);
   const child = spawn(SCRIPT, args, {
     stdio: ["ignore", "pipe", "pipe"],
-    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath }),
+    env: launchEnv(f),
   });
   let stdout = "";
   let stderr = "";
@@ -676,7 +694,7 @@ interface CommandSignalled {
 export async function signalWhileCommandWaits(f: Fixture, args: string[], pidFile: string, count: number): Promise<CommandSignalled> {
   const child = spawn(SCRIPT, args, {
     stdio: ["ignore", "pipe", "pipe"],
-    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath }),
+    env: launchEnv(f),
   });
   let stdout = "";
   child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -860,7 +878,7 @@ interface Waiting {
 export async function startWaiting(f: Fixture, args: string[], claudes = 1): Promise<Waiting> {
   const child = spawn(SCRIPT, args, {
     stdio: ["ignore", "ignore", "pipe"],
-    env: isolatedEnv({ PATH: `${f.bin}:${process.env.PATH}`, LOGS: f.logs, NODE: process.execPath }),
+    env: launchEnv(f),
   });
   let stderr = "";
   child.stderr?.setEncoding("utf8").on("data", (chunk: string) => {
@@ -1086,14 +1104,13 @@ export const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer
 
 export const WRITE_PNG = 'cp "$LOGS/shot.png" "$last/list.png"\nexit 0\n';
 
-export interface CaptureSetting {
-  command?: string[];
-  destination?: string;
-  required?: boolean;
-  check?: string;
-}
+export const SCREEN = "app.tsx";
 
-export const settingOf = ({ command = [FAKE], destination = "media", required = true }: CaptureSetting) => ({ command, destination, required });
+export const SPEC = "capture.spec.ts";
+
+export const CONFIG = "playwright.config.ts";
+
+export const WRITE_SCREEN = `echo screen >> ${SCREEN}\n`;
 
 export function fakeCapture(f: Fixture, body: string): void {
   writeFileSync(
@@ -1103,11 +1120,27 @@ export function fakeCapture(f: Fixture, body: string): void {
   );
 }
 
-function buildCapturing(setting: CaptureSetting = {}, body = WRITE_PNG): Fixture {
-  const f = fixture({ check: setting.check ?? COUNT_CHECK, capture: settingOf(setting) });
+export function commitToBase(f: Fixture, files: Record<string, string>): void {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(f.repo, path)), { recursive: true });
+    writeFileSync(join(f.repo, path), content);
+    git(f.repo, "add", path);
+  }
+  git(f.repo, "commit", "-q", "-m", "capture layout");
+  git(f.repo, "push", "-q", "origin", "main");
+}
+
+export const PLAYWRIGHT_LAYOUT: Record<string, string> = {
+  [CONFIG]: "export default {};\n",
+  [SPEC]: 'import { test } from "@playwright/test";\n',
+};
+
+function buildCapturing(body = WRITE_PNG, layout: Record<string, string> = PLAYWRIGHT_LAYOUT, session = WRITE_SCREEN): Fixture {
+  const f = fixture({ check: COUNT_CHECK });
+  if (Object.keys(layout).length > 0) commitToBase(f, layout);
   writeFileSync(join(f.logs, "shot.png"), PNG);
   assert.equal(prepare(f).status, 0);
-  fakeClaude(f, COMMIT_CHANGE + SESSION_REPLY);
+  fakeClaude(f, session + COMMIT_CHANGE + SESSION_REPLY);
   assert.equal(run(f, ["implement", "--worktree", worktreeOf(f)]).status, 0);
   fakeCapture(f, body);
   return f;
@@ -1156,8 +1189,8 @@ export function commitAll(f: Fixture, message: string): void {
   git(worktreeOf(f), "commit", "-q", "-m", message);
 }
 
-function buildWithMedia(setting: CaptureSetting = {}, body?: string): Fixture {
-  const f = body === undefined ? capturing(setting) : capturing(setting, body);
+function buildWithMedia(body?: string): Fixture {
+  const f = body === undefined ? capturing() : capturing(body);
   writeFileSync(join(f.logs, "clip.mp4"), MP4);
   capturedAndReviewed(f);
   return f;
@@ -1165,11 +1198,11 @@ function buildWithMedia(setting: CaptureSetting = {}, body?: string): Fixture {
 
 export const withMedia = reused("withMedia", buildWithMedia);
 
-export const twoMedia = (): Fixture => withMedia({ destination: "trial/evidence/media/" }, WRITE_PNG_AND_MP4);
+export const twoMedia = (): Fixture => withMedia(WRITE_PNG_AND_MP4);
 
-export const CLIP = "trial/evidence/media/clip.mp4";
+export const CLIP = "capture-media/clip.mp4";
 
-export const LIST = "trial/evidence/media/list.png";
+export const LIST = "capture-media/list.png";
 
 export const bothAttached = (text: string): string => videoAttached(imageAttached(text, LIST, ASSET_A), CLIP, ASSET_B);
 

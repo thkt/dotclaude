@@ -6,7 +6,8 @@ import { dirname, join } from "node:path";
 import { git } from "../../../hooks/_lib/gate_record.ts";
 import { agreedIssueOf, ASSESSED, isDigest, isPositiveInteger, listOf, nonEmpty, notDoneOf, notPrepared, objectOf, oneLine, outputOf, type Prepared, preparedAt, type Problem, publishTargetOf, REMOTE, remoteProblem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { MEDIA_FILE } from "../harness/scripts/shared/media.ts";
-import { captureConfigOf } from "./capture.ts";
+import { captureDecisionOf, lastPassedOf, MEDIA_DIR } from "./capture.ts";
+import { NO_PLAYWRIGHT_NOTE } from "./prompts.ts";
 import { currentReviewOf, nextOf, publishedFieldsOf } from "./rounds.ts";
 
 const parseArray = (text: string): unknown[] | null => {
@@ -550,12 +551,16 @@ const mediaSteps = (media: string[]): string[] =>
 const MEDIA_PATH = /^[A-Za-z0-9._/-]+$/;
 
 const mediaOf = (worktree: string, base: string, commit: string): string[] => {
-  const config = captureConfigOf(worktree, base);
-  if (config === null || "reason" in config) return [];
-  const dir = config.destination.replace(/\/+$/, "");
-  const diff = runQuiet("git", ["diff", "--name-only", "-z", "--no-renames", "--diff-filter=AM", base, commit, "--", dir], worktree);
+  const diff = runQuiet("git", ["diff", "--name-only", "-z", "--no-renames", "--diff-filter=AM", base, commit, "--", MEDIA_DIR], worktree);
   if (diff.status !== 0) return [];
-  return diff.stdout.split("\0").filter((path) => path.startsWith(`${dir}/`) && MEDIA_FILE.test(path));
+  return diff.stdout.split("\0").filter((path) => path.startsWith(`${MEDIA_DIR}/`) && MEDIA_FILE.test(path));
+};
+
+const uncapturedNoteOf = (worktree: string, stored: Record<string, unknown>, base: string, commit: string): string[] => {
+  const tree = runQuiet("git", ["rev-parse", `${commit}^{tree}`], worktree);
+  if (tree.status !== 0) return [];
+  const decision = captureDecisionOf(worktree, base, tree.stdout.trim(), lastPassedOf(listOf(stored, "captures")));
+  return decision === "no_playwright" ? [NO_PLAYWRIGHT_NOTE] : [];
 };
 
 const NUL_ESCAPE = "\\u0000";
@@ -585,6 +590,7 @@ const bodyTextOf = (worktree: string, facts: PublishFacts, mediaAt = "HEAD"): { 
     "## Verification and unverified items",
     `Target commit: ${commit}`,
     `launch.ts: the target commit holds the tree that the last review round accepted. Self review: accepted. Independent review: accepted.`,
+    ...uncapturedNoteOf(worktree, stored, launch.base, mediaAt),
     publicText(fields.assessments.tests),
     ...(findingLines.length > 0 ? ["## Findings and responses", ...findingLines] : []),
     "## Documents and sources",

@@ -24,6 +24,7 @@ const NOT_REASONS = [
   "ls-remote",
   "diff-tree",
   "launch-holders",
+  "capture-media",
   "stream-json",
   "check-ignore",
 ];

@@ -1,49 +1,42 @@
 /// <reference types="node" />
 import { spawn } from "node:child_process";
 import { lstatSync, mkdirSync, renameSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import { endGroup } from "./claude-child.ts";
-import { agreedIssueOf, commitOntoOf, implementedAt, isCapture, isPositiveInteger, type Launch, listOf, notDoneOf, objectOf, outputOf, parseObject, type Prepared, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
-import { commitMessageOf } from "./prompts.ts";
+import { agreedIssueOf, commitOntoOf, implementedAt, isPositiveInteger, type Launch, listOf, notDoneOf, objectOf, outputOf, parseObject, type Prepared, type Problem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { commitMessageOf, NO_PLAYWRIGHT_NOTE } from "./prompts.ts";
 
-interface CaptureState {
-  config: CaptureConfig;
-  failed: Record<string, unknown> | null;
-}
+export const MEDIA_DIR = "capture-media";
 
-export const captureStateOf = (worktree: string, { gate, stored, launch }: Prepared): CaptureState | null => {
-  const config = captureConfigOf(worktree, launch.base);
-  if (config === null || "reason" in config) return null;
-  const tree = treeHash(gate.root);
-  if (tree === null) return null;
-  const captures = listOf(stored, "captures");
-  if (captureDecisionOf(worktree, launch.base, config, tree, lastPassedOf(captures)) !== "execute") return null;
-  const last = objectOf(captures[captures.length - 1]);
-  const unrepaired = last !== null && last.outcome === "failed" && last.tree === tree && isPositiveInteger(last.n);
-  return { config, failed: unrepaired ? last : null };
-};
-
+const SCRIPTS = dirname(fileURLToPath(import.meta.url));
+const ADAPTER = resolve(SCRIPTS, "..", "harness", "scripts", "capture", "capture.ts");
+const INSTALLER = resolve(SCRIPTS, "install-media.ts");
 const CAPTURE_TIMEOUT_MS = 570_000;
 const CAPTURE_KILL_DELAY_MS = 2_000;
 const LONGEST_TIMER_MS = 2_147_483_647;
-const HARNESS = resolve(dirname(fileURLToPath(import.meta.url)), "..", "harness");
-const INSTALLER = resolve(dirname(fileURLToPath(import.meta.url)), "install-media.ts");
 const OUTPUT_SIBLINGS = ["", ".artifacts", ".config.mjs", ".report.json"];
-const DIFF_LINE = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ [A-Z]\d*\t(.+)$/;
-const UNRENDERED_MODES = ["000000", "100644"];
-const RECORD_FILE = /\.(json|txt|log|stdout|stderr|diff)$/;
+const CONFIG_EXTENSIONS = ["ts", "js", "mts", "mjs", "cts", "cjs"];
+const SCREEN_FILE = /\.(tsx|jsx|vue|svelte|astro|html|css|scss|sass|less)$/;
+const PLAYWRIGHT_CONFIG = /(^|\/)playwright\.config\.(ts|js|mts|mjs|cts|cjs)$/;
+const CAPTURE_SPEC = /(^|\/)capture\.spec\.(ts|js|mts|mjs|cts|cjs)$/;
 
-export interface CaptureConfig {
-  command: string[];
-  destination: string;
-  required: boolean;
-}
+const REQUIRED_LAYOUT = `launch.ts needs exactly one capture spec in the repository, named capture.spec. followed by one of ${CONFIG_EXTENSIONS.join(", ")}, placed in the directory of a Playwright config file (playwright.config. followed by one of the same extensions) or below it.`;
 
 type PassedCapture = Record<string, unknown> & { installed: string };
 
-type CaptureDecision = "reused" | "not_required" | "execute";
+export type CaptureDecision = "reused" | "not_required" | "no_playwright" | "execute";
+
+interface CaptureState {
+  decision: CaptureDecision;
+  failed: Record<string, unknown> | null;
+}
+
+export interface CaptureLocation {
+  spec: string;
+  config: string;
+}
 
 interface Shot {
   code: number | null;
@@ -60,13 +53,45 @@ const captureTimeoutMs = (): number => {
   return value >= 1 && value <= LONGEST_TIMER_MS ? value : CAPTURE_TIMEOUT_MS;
 };
 
-export const captureConfigOf = (worktree: string, base: string): CaptureConfig | null | Problem => {
-  const shown = runQuiet("git", ["show", `${base}:.dotagents.json`], worktree);
-  if (shown.status !== 0) return null;
-  const config = parseObject(shown.stdout);
-  if (config !== null && (config.capture === undefined || isCapture(config.capture))) return (config.capture ?? null) as CaptureConfig | null;
-  const detail = `.dotagents.json at the base commit ${base} of ${worktree} is not a JSON object whose capture is omitted, null, or {command, destination, required}.`;
-  return { reason: "invalid-capture", detail };
+const adapterOf = (): string => {
+  const chosen = process.env.LAUNCH_CAPTURE_ADAPTER ?? "";
+  return chosen === "" ? ADAPTER : chosen;
+};
+
+export const isCaptureRelated = (path: string): boolean =>
+  SCREEN_FILE.test(path) || PLAYWRIGHT_CONFIG.test(path) || CAPTURE_SPEC.test(path) || path.startsWith(`${MEDIA_DIR}/`);
+
+export const filesOf = (worktree: string, treeish: string): string[] | null => {
+  const listed = runQuiet("git", ["ls-tree", "-r", "--name-only", "-z", treeish], worktree);
+  return listed.status === 0 ? listed.stdout.split("\0").filter((path) => path !== "") : null;
+};
+
+export const hasPlaywrightConfig = (files: string[]): boolean => files.some((path) => PLAYWRIGHT_CONFIG.test(path));
+
+const touchesCapture = (worktree: string, from: string, to: string): boolean => {
+  const diff = runQuiet("git", ["diff-tree", "-r", "--no-renames", "--name-only", "-z", from, to], worktree);
+  if (diff.status !== 0) return true;
+  return diff.stdout.split("\0").some((path) => path !== "" && isCaptureRelated(path));
+};
+
+export const captureLocationOf = (files: string[]): CaptureLocation | { specs: string[] } => {
+  const specs = files.filter((path) => CAPTURE_SPEC.test(path));
+  if (specs.length !== 1) return { specs };
+  const [spec] = specs;
+  const present = new Set(files);
+  const parts = spec.split("/").slice(0, -1);
+  for (let depth = parts.length; depth >= 0; depth -= 1) {
+    const prefix = parts.slice(0, depth).map((part) => `${part}/`).join("");
+    const config = CONFIG_EXTENSIONS.map((extension) => `${prefix}playwright.config.${extension}`).find((path) => present.has(path));
+    if (config !== undefined) return { spec, config };
+  }
+  return { specs };
+};
+
+const layoutFailureOf = (specs: string[]): string => {
+  const found = specs.length === 0 ? "launch.ts found no capture spec." : `launch.ts found these capture specs: ${specs.join(", ")}.`;
+  const above = specs.length === 1 ? " No directory from the directory of the spec up to the repository root has a Playwright config file." : "";
+  return `${found}${above} ${REQUIRED_LAYOUT}`;
 };
 
 export const lastPassedOf = (captures: unknown[]): PassedCapture | null => {
@@ -74,36 +99,21 @@ export const lastPassedOf = (captures: unknown[]): PassedCapture | null => {
   return last !== null && last.outcome === "passed" && typeof last.installed === "string" ? (last as PassedCapture) : null;
 };
 
-const definitionsOf = (command: string[]): string[] =>
-  command
-    .filter((part) => !part.includes("{harness}"))
-    .map((part) => (part.startsWith("-") && part.includes("=") ? part.slice(part.indexOf("=") + 1) : part))
-    .filter((part) => part !== "" && !part.startsWith("-"))
-    .map((part) => (part.startsWith("./") ? part.slice(2) : part));
-
-const isRecordFile = (destination: string, path: string): boolean => {
-  const dir = destination.replace(/\/+$/, "");
-  if (!dir.includes("/")) return false;
-  return RECORD_FILE.test(path) && path.startsWith(dir.slice(0, dir.lastIndexOf("/") + 1)) && !path.startsWith(`${dir}/`);
-};
-
-const needsNoRecapture = (line: string, capture: CaptureConfig, afterPassed: boolean): boolean => {
-  const match = DIFF_LINE.exec(line);
-  if (match === null) return false;
-  const [, before, after, path] = match;
-  if (!UNRENDERED_MODES.includes(before) || !UNRENDERED_MODES.includes(after)) return false;
-  if (definitionsOf(capture.command).includes(path)) return false;
-  return path.endsWith(".md") || (afterPassed && isRecordFile(capture.destination, path));
-};
-
-export const captureDecisionOf = (worktree: string, base: string, capture: CaptureConfig, tree: string, passed: PassedCapture | null): CaptureDecision => {
+export const captureDecisionOf = (worktree: string, base: string, tree: string, passed: PassedCapture | null): CaptureDecision => {
   if (passed?.installed === tree) return "reused";
-  if (capture.required) return "execute";
-  const diff = runQuiet("git", ["diff-tree", "-r", "--no-renames", passed?.installed ?? `${base}^{tree}`, tree], worktree);
-  if (diff.status !== 0) return "execute";
-  const lines = diff.stdout.split("\n").filter((line) => line !== "");
-  if (lines.length === 0 || !lines.every((line) => needsNoRecapture(line, capture, passed !== null))) return "execute";
-  return passed === null ? "not_required" : "reused";
+  if (!touchesCapture(worktree, passed?.installed ?? `${base}^{tree}`, tree)) return passed === null ? "not_required" : "reused";
+  const files = filesOf(worktree, tree);
+  return files !== null && !hasPlaywrightConfig(files) ? "no_playwright" : "execute";
+};
+
+export const captureStateOf = (worktree: string, { gate, stored, launch }: Prepared): CaptureState | null => {
+  const tree = treeHash(gate.root);
+  if (tree === null) return null;
+  const captures = listOf(stored, "captures");
+  const decision = captureDecisionOf(worktree, launch.base, tree, lastPassedOf(captures));
+  const last = objectOf(captures[captures.length - 1]);
+  const unrepaired = decision === "execute" && last !== null && last.outcome === "failed" && last.tree === tree && isPositiveInteger(last.n);
+  return { decision, failed: unrepaired ? last : null };
 };
 
 const nextCaptureNumber = (captures: unknown[]): number =>
@@ -184,12 +194,12 @@ const shotOutcomeOf = (shot: Shot, tree: string, after: string | null, timeoutMs
   return { outcome: "passed", stop: null };
 };
 
-const installMedia = (output: string, worktree: string, destination: string): { files: unknown[] } | { outcome: string; stop: Problem } => {
-  const installed = runQuiet(process.execPath, [INSTALLER, output, worktree, destination], worktree);
+const installMedia = (output: string, worktree: string): { files: unknown[] } | { outcome: string; stop: Problem } => {
+  const installed = runQuiet(process.execPath, [INSTALLER, output, worktree, MEDIA_DIR], worktree);
   const result = parseObject(installed.stdout ?? "");
   if (result?.ok === true && Array.isArray(result.files)) return { files: result.files };
   if (result?.reason === "ignored") {
-    const detail = `git ignores the capture destination ${destination} in ${worktree}, so the media would not be in the reviewed tree.`;
+    const detail = `git ignores the capture destination ${MEDIA_DIR} in ${worktree}, so the media would not be in the reviewed tree.`;
     return { outcome: "media_ignored", stop: { reason: "capture-media-ignored", detail } };
   }
   const reason = typeof result?.reason === "string" ? result.reason : "Could not get the media install result.";
@@ -215,14 +225,12 @@ const commitMedia = (worktree: string, launch: Launch, stored: Record<string, un
   return null;
 };
 
-const takeShot = async (worktree: string, command: string[], output: string, timeoutMs: number): Promise<Shot | { error: string }> => {
-  if (!statSync(join(HARNESS, "scripts"), { throwIfNoEntry: false })?.isDirectory()) {
-    return { error: `The capture adapter directory ${HARNESS}/scripts does not exist.` };
-  }
+const takeShot = async (worktree: string, { spec, config }: CaptureLocation, output: string, timeoutMs: number): Promise<Shot | { error: string }> => {
+  const adapter = adapterOf();
+  if (!statSync(adapter, { throwIfNoEntry: false })?.isFile()) return { error: `The capture adapter ${adapter} does not exist.` };
   const unprepared = setAsideOutput(output);
   if (unprepared !== null) return { error: `The capture output directory ${output} could not be prepared: ${unprepared}` };
-  const argv = [...command.map((part) => part.replaceAll("{harness}", HARNESS)), output];
-  const shot = await runInGroup(argv, worktree, timeoutMs);
+  const shot = await runInGroup([process.execPath, adapter, spec, config, output], worktree, timeoutMs);
   return "error" in shot ? { error: `The capture command could not start: ${shot.error}` } : shot;
 };
 
@@ -234,49 +242,57 @@ export const capture = async ({ worktree }: WorktreeCall): Promise<Result> => {
   const { gate, launchPath, stored, launch } = prepared;
   const notDone = notDoneOf(worktree, stored, launch);
   if (notDone !== null) return stop(notDone.reason, notDone.detail);
-  const config = captureConfigOf(worktree, launch.base);
-  if (config === null) return { action: "capture", ok: true, decision: "not_configured" };
-  if ("reason" in config) return stop(config.reason, config.detail);
   const tree = treeHash(gate.root);
   if (tree === null) return stop("capture-unavailable", `The working tree of ${worktree} has no tree id.`);
 
   const captures = listOf(stored, "captures");
   const passed = lastPassedOf(captures);
-  const decision = captureDecisionOf(worktree, launch.base, config, tree, passed);
+  const decision = captureDecisionOf(worktree, launch.base, tree, passed);
   if (decision === "not_required") return { action: "capture", ok: true, decision, tree };
   if (decision === "reused") return { action: "capture", ok: true, decision, tree, n: passed?.n };
+  if (decision === "no_playwright") return { action: "capture", ok: true, decision, tree, detail: NO_PLAYWRIGHT_NOTE };
+  const files = filesOf(worktree, tree);
+  if (files === null) return stop("capture-unavailable", `git could not list the files of the working tree ${tree} of ${worktree}.`);
 
   const n = nextCaptureNumber(captures);
   const output = `${worktree}-capture-${n}`;
-  const timeoutMs = captureTimeoutMs();
-  const shot = await takeShot(worktree, config.command, output, timeoutMs);
-  if ("error" in shot) return stop("capture-unavailable", shot.error);
-
-  const exitCode = shot.timedOut ? null : shot.code;
-  const record = (outcome: string, extra: Record<string, unknown> = {}) => {
-    const entry = { n, tree, output, outcome, exit_code: exitCode, log_tail: outcome === "passed" ? "" : logTailOf(shot.text), ...extra, at: new Date().toISOString() };
+  const record = (outcome: string, exitCode: number | null, logTail: string, extra: Record<string, unknown> = {}) => {
+    const entry = { n, tree, output, outcome, exit_code: exitCode, log_tail: logTail, ...extra, at: new Date().toISOString() };
     writeLaunch(launchPath, { ...stored, captures: [...captures, entry] });
     return entry;
   };
+
+  const location = captureLocationOf(files);
+  if ("specs" in location) {
+    const entry = record("failed", null, layoutFailureOf(location.specs));
+    const detail = "launch.ts did not start the capture, because it could not find one capture spec under a Playwright config file.";
+    return stop("capture-failed", detail, { tree, n, output, exit_code: entry.exit_code, log_tail: entry.log_tail });
+  }
+
+  const timeoutMs = captureTimeoutMs();
+  const shot = await takeShot(worktree, location, output, timeoutMs);
+  if ("error" in shot) return stop("capture-unavailable", shot.error);
+
+  const exitCode = shot.timedOut ? null : shot.code;
   const stopAfterStart = (outcome: string, { reason, detail }: Problem) => {
-    const entry = record(outcome);
+    const entry = record(outcome, exitCode, logTailOf(shot.text));
     return stop(reason, detail, { tree, n, output, exit_code: entry.exit_code, log_tail: entry.log_tail });
   };
 
   const shotResult = shotOutcomeOf(shot, tree, treeHash(gate.root), timeoutMs);
   if (shotResult.stop !== null) return stopAfterStart(shotResult.outcome, shotResult.stop);
-  const media = installMedia(output, worktree, config.destination);
+  const media = installMedia(output, worktree);
   if ("stop" in media) return stopAfterStart(media.outcome, media.stop);
   const installed = treeHash(gate.root);
   if (installed === null) {
     const detail = `The working tree of ${worktree} has no tree id after the media were installed.`;
     return stopAfterStart("unavailable", { reason: "capture-unavailable", detail });
   }
-  const { files } = media;
-  record("passed", { files, installed });
+  const { files: mediaFiles } = media;
+  record("passed", exitCode, "", { files: mediaFiles, installed });
   const uncommitted = installed === tree ? null : commitMedia(worktree, launch, stored);
-  if (uncommitted !== null) return stop(uncommitted.reason, uncommitted.detail, { tree, n, output, files, installed });
-  return { action: "capture", ok: true, decision, tree, n, output, files, installed };
+  if (uncommitted !== null) return stop(uncommitted.reason, uncommitted.detail, { tree, n, output, files: mediaFiles, installed });
+  return { action: "capture", ok: true, decision, tree, n, output, files: mediaFiles, installed };
 };
 
 export const endCapture = () => {

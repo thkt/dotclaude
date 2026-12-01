@@ -20,7 +20,7 @@ argument-hint: "[issue number or URL] [--no-publish]"
 
 1. `gh issue view <ref> --json number,title,body,state,url,comments` で Issue を取る。state が OPEN で title と body が空でないことを確認する。本文の全節とコメントから合意の記録を読む。未合意の点が残っていれば起動せず、`/scoping` へ戻す。未合意の点とは、未合意と書かれた項目、未解決の問い、実装者に委ねた判断、「実装時に確認する」のように先送りした判断を指す。未決事項の節が「なし」でも、他の節にある先送りを数える。`launch.ts` が起動する session は、人に問えない。未決の判断に当たると、修理とレビューが進まずに止まる。決定がコメントにだけあるときも `/scoping` へ戻し、本文へ反映する。対象 repo の方針が今回の変更に課す手順の判定が本文に無いときも、`/scoping` へ戻す。`launch.ts` が実行できないと判定された手順の扱いが本文に無いときも同じ。判定の基準は ${CLAUDE_SKILL_DIR}/../scoping/references/sufficiency.md § 対象 repo の方針が課す手順にあり、ここでは判定し直さない。扱いは、その文書の § `launch.ts` が実行できない手順の扱いの 3 つのどれかでなければならない。check か撮影に入れる、担当を決めて引き継ぐ、今回の範囲から外す、の 3 つである。どれでもないとき、引き継ぎに担当と時期が無いとき、`launch.ts` や実装の session が後から実行するとしているときも、`/scoping` へ戻す。扱いの欄が、扱いそのもののほかに `launch.ts`・実装の session・レビューの session のどれかへ作業を割り当てているときも戻す。「実装の session は別の道具で確認する」がその例である。名前を挙げた人が実行の外で行う手順は、これにあたらない。担当 AI が、`launch.ts` の実行の外で行う手順も、これにあたらない。実装とレビューの session が読むのは、Issue の title と本文だけ。
 2. `git rev-parse --show-toplevel` で対象 repo の絶対パスを決める。
-3. Issue の必要媒体を ${CLAUDE_SKILL_DIR}/references/capture.md の表で `capture` の設定と照合し、食い違えば起動せず `/scoping` へ戻す。`capture` の設定は、base の branch の `.dotagents.json` にある。ファイルが無いか、`capture` が無いか `null` なら、撮影しない設定である。`launch.ts prepare` は、remote `origin` の URL から repository を求め、gh が返す default branch を base にする。対象 repo に、ほかの設定は要らない。Issue の扱いが「check か撮影に入れる」の手順は、commit 済みの `capture` が実行することを確かめ、実行しなければ起動せず `/scoping` へ戻す。
+3. Issue の必要媒体を ${CLAUDE_SKILL_DIR}/references/capture.md の表で対象 repo の状態と照合し、食い違えば起動せず `/scoping` へ戻す。対象 repo が Playwright の設定ファイルを持つかは、base の branch の `git ls-files` で確かめる。`launch.ts prepare` は、remote `origin` の URL から repository を求め、gh が返す default branch を base にする。対象 repo に、`launch.ts` のための設定ファイルは要らない。Issue の扱いが「check か撮影に入れる」の手順は、Issue の必要媒体に書かれていることを確かめ、書かれていなければ起動せず `/scoping` へ戻す。
 4. Issue が担当 AI に引き継いだ確認を、本文から抜き出す。行う時期で分けて控える。時期は、公開の前、公開の後、main へ入った後である。main へ入った後の確認は、Phase 3 の最後に、残る作業としてユーザーに返す。
 5. 既存 PR を直す依頼なら、この Phase を離れて § 既存 PR の修正へ回す。
 
@@ -42,7 +42,7 @@ argument-hint: "[issue number or URL] [--no-publish]"
 3. `git -C "<worktree>" status --porcelain` を呼ぶ。何も出なければ、実装と修正の session が commit を済ませている。commit を打たずに 4 へ進む。何か出たときだけ、`git -C "<worktree>" add -A` を呼ぶ。続けて、`git -C "<worktree>" rev-parse HEAD` の出力を、`jq -r '.publications[-1].commit // .base' "<launch_file>"` の出力と比べる。同じなら `git -C "<worktree>" commit -m "<Issue の題> (#<番号>)"` を呼ぶ。違えば `git -C "<worktree>" commit --amend --no-edit` を呼ぶ。`-C` を付けないと、対象 repo の checkout に commit する。`add -A` は、Phase 2 でレビューが受理した tree と同じ file を stage する。file を変えない。
 4. `launch.ts publish --worktree "<worktree>"` を呼ぶ。出力の `url` と `number` を控える。`publish` は、push と、draft の PR の作成と、media の添付を済ませる。その後に本文を確かめ、公開を記録する。`git push` と `gh pr create` を自分では打たない。
 5. ${CLAUDE_SKILL_DIR}/references/publish.md の手順に進む。本文を読み、確認の comment を書く。CI を確かめて、ready に切り替える。
-6. PR の URL、確認した結果、確かめていないこと、残る作業をユーザーに返す。残る作業は、main へ入った後に行う確認を含む。merge は人が決める。
+6. PR の URL、確認した結果、確かめていないこと、残る作業をユーザーに返す。残る作業は、main へ入った後に行う確認を含む。PR の本文が、Playwright の設定ファイルが無いので撮影していないと述べる場合は、撮影していないことと、Playwright を入れれば撮影されることも伝える。merge は人が決める。
 
 ## 既存 PR の修正
 

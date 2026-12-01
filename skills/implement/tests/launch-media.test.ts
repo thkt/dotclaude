@@ -10,10 +10,12 @@ import {
   BRANCH,
   CLEAN,
   CLIP,
-  type CaptureSetting,
   type Fixture,
   LIST,
+  PLAYWRIGHT_LAYOUT,
   PR_URL,
+  SCREEN,
+  WRITE_PNG,
   assertStopped,
   bodyFileOf,
   bodyText,
@@ -83,7 +85,7 @@ function bodyOut(f: Fixture): Record<string, unknown> {
 }
 
 test("with one media, body puts the Media section between the documents and the remaining work, changes the three places of the remaining work, and prints the path as media", () => {
-  const f = withMedia({ destination: "trial/evidence/media/" });
+  const f = withMedia();
   const text = bodyText(f);
   assert.equal(text, mediaBody(headOf(f), [LIST]));
   assert.deepEqual(bodyOut(f).media, [LIST]);
@@ -100,7 +102,7 @@ test("without a capture, and with a commit that adds or changes no media, body i
   assert.equal(bodyText(none), expectedBody({ commit: headOf(none) }));
   assert.deepEqual(bodyOut(none).media, []);
 
-  const f = capturing({ required: false });
+  const f = capturing(WRITE_PNG, PLAYWRIGHT_LAYOUT, "");
   writeFileSync(join(worktreeOf(f), "notes.md"), "notes\n");
   commitChange(f);
   fakeReviewer(f, CLEAN);
@@ -111,7 +113,7 @@ test("without a capture, and with a commit that adds or changes no media, body i
 
 test("a file under the destination without a media extension and a media deleted from the base are not listed", () => {
   const f = capturing();
-  const media = join(worktreeOf(f), "media");
+  const media = join(worktreeOf(f), "capture-media");
   const captured = captureAt(f);
   assert.equal(outputOf(captured).ok, true, captured.stdout);
   writeFileSync(join(media, "notes.txt"), "notes\n");
@@ -125,24 +127,25 @@ test("a file under the destination without a media extension and a media deleted
   assert.equal(outputOf(review(f)).verdict, "accepted");
   git(worktreeOf(f), "add", "-A");
   git(worktreeOf(f), "commit", "-q", "--amend", "--no-edit");
-  assert.deepEqual(bodyOut(f).media, ["media/list.png"]);
+  assert.deepEqual(bodyOut(f).media, ["capture-media/list.png"]);
 });
 
 test("a media that the base has and the change deletes is not listed", () => {
   const f = capturing();
-  mkdirSync(join(worktreeOf(f), "media"));
-  writeFileSync(join(worktreeOf(f), "media", "old.png"), "old\n");
+  mkdirSync(join(worktreeOf(f), "capture-media"));
+  writeFileSync(join(worktreeOf(f), "capture-media", "old.png"), "old\n");
   commitAll(f, "base media");
   rewriteLaunch(f, (stored) => ({ ...stored, base: headOf(f) }));
+  writeFileSync(join(worktreeOf(f), SCREEN), "changed screen\n");
   commitChange(f);
   capturedAndReviewed(f);
-  assert.ok(!existsSync(join(worktreeOf(f), "media", "old.png")));
-  assert.deepEqual(bodyOut(f).media, ["media/list.png"]);
+  assert.ok(!existsSync(join(worktreeOf(f), "capture-media", "old.png")));
+  assert.deepEqual(bodyOut(f).media, ["capture-media/list.png"]);
 });
 
-function publishedWithMedia(setting: CaptureSetting): Fixture {
-  const f = withMedia(setting);
-  const attached = imageAttached(bodyText(f), "media/list.png", ASSET_A);
+function publishedWithMedia(): Fixture {
+  const f = withMedia();
+  const attached = imageAttached(bodyText(f), "capture-media/list.png", ASSET_A);
   withPulls(f, [matchingPull(f, { body: attached })]);
   const result = published(f);
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
@@ -150,18 +153,18 @@ function publishedWithMedia(setting: CaptureSetting): Fixture {
 }
 
 test("on a stacked commit, body lists every media added from the base to HEAD in the order git prints them", () => {
-  const f = publishedWithMedia({});
-  writeFileSync(join(worktreeOf(f), "README.md"), "changed after publishing\n");
+  const f = publishedWithMedia();
+  writeFileSync(join(worktreeOf(f), SCREEN), "changed after publishing\n");
   commitChange(f);
   fakeCapture(f, WRITE_TWO_PNGS);
   capturedAndReviewed(f);
   const out = bodyOut(f);
-  assert.deepEqual(out.media, ["media/list.png", "media/more.png"]);
+  assert.deepEqual(out.media, ["capture-media/list.png", "capture-media/more.png"]);
 });
 
 test("with a media path that has a space, body and published stop with media-path-unsupported, and body writes no file", () => {
-  const f = withMedia({}, 'cp "$LOGS/shot.png" "$last/my shot.png"\nexit 0\n');
-  const detail = 'The media path "media/my shot.png" has a character that launch.ts does not write into a pull request body.';
+  const f = withMedia('cp "$LOGS/shot.png" "$last/my shot.png"\nexit 0\n');
+  const detail = 'The media path "capture-media/my shot.png" has a character that launch.ts does not write into a pull request body.';
   assert.equal(assertStopped(writeBody(f), "media-path-unsupported").detail, detail);
   assert.ok(!existsSync(bodyFileOf(f)));
   withPulls(f, [matchingPull(f, { body: "anything\n" })]);
@@ -221,10 +224,10 @@ test("published names body last after the other differing fields", () => {
 });
 
 test("publishable on a stacked commit compares the pull request body with the digest of the body after attaching", () => {
-  const f = publishedWithMedia({ required: false });
+  const f = publishedWithMedia();
   const [publication] = publicationsOf(f);
   const first = String(publication.commit);
-  const attached = imageAttached(bodyText(f), "media/list.png", ASSET_A);
+  const attached = imageAttached(bodyText(f), "capture-media/list.png", ASSET_A);
   assert.equal(publication.body_digest, sha256(attached));
   writeFileSync(join(worktreeOf(f), "notes.md"), "notes\n");
   commitChange(f);
@@ -236,4 +239,25 @@ test("publishable on a stacked commit compares the pull request body with the di
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
   withPulls(f, [pullAt(`${attached}x`)]);
   assertStopped(publishable(f), "body-changed");
+});
+
+const NO_PLAYWRIGHT_MARKER = "because the repository has no Playwright config file";
+
+test("when the target commit changes a screen file and the repository has no Playwright config file, the body says right after the launch.ts line that nothing was captured and that a config file would make launch.ts capture", () => {
+  const f = capturing(WRITE_PNG, {});
+  fakeReviewer(f, CLEAN);
+  assert.equal(outputOf(review(f)).verdict, "accepted");
+  const paragraphs = bodyText(f).split("\n\n");
+  const at = paragraphs.findIndex((paragraph) => paragraph.startsWith("launch.ts: "));
+  assert.ok(at >= 0, paragraphs.join("\n\n"));
+  const note = paragraphs[at + 1];
+  assert.ok(note.includes("touches capture-related files"), note);
+  assert.ok(note.includes(NO_PLAYWRIGHT_MARKER), note);
+  assert.ok(note.includes("When the repository has a Playwright config file, launch.ts captures"), note);
+  assert.deepEqual(bodyOut(f).media, []);
+});
+
+test("a body whose target commit changes no screen file has no paragraph about a missing Playwright config file", () => {
+  const f = committed();
+  assert.ok(!bodyText(f).includes(NO_PLAYWRIGHT_MARKER));
 });
