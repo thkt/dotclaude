@@ -8,7 +8,6 @@ import { treeHash } from "../../../hooks/_lib/gate_record.ts";
 import {
   BOTH_OPEN,
   CLEAN,
-  CONFIG,
   FAKE,
   FEATURE_TITLE,
   ISSUE,
@@ -36,7 +35,6 @@ import {
   launchFile,
   signalWhileCommandWaits,
   launchRecord,
-  moveBaseToParent,
   outputOf,
   commitChange,
   pidsIn,
@@ -123,14 +121,27 @@ function publishedAtHead(f: Fixture): string {
   return head;
 }
 
+function baseWithSetting(f: Fixture, content: string): string {
+  const head = git(f.repo, "rev-parse", "HEAD");
+  writeFileSync(join(f.repo, ".dotagents.json"), content);
+  git(f.repo, "add", ".dotagents.json");
+  git(f.repo, "commit", "-q", "-m", "setting");
+  const base = git(f.repo, "rev-parse", "HEAD");
+  git(f.repo, "reset", "-q", "--hard", head);
+  rewriteLaunch(f, (stored) => ({ ...stored, base }));
+  git(worktreeOf(f), "reset", "-q", "--soft", base);
+  commitChange(f);
+  return base;
+}
+
 function refusingCommits(f: Fixture): void {
   const hook = join(f.repo, ".git", "hooks", "pre-commit");
   mkdirSync(dirname(hook), { recursive: true });
   writeFileSync(hook, "#!/bin/sh\necho pre-commit refused the media\necho second line\nexit 1\n", { mode: 0o755 });
 }
 
-test("capture stops before starting the command and keeps launch.json when the session has not finished, the change is not committed, or the base has no capture setting", () => {
-  const f = fixture({ ...CONFIG, capture: settingOf({}) });
+test("capture stops before starting the command and keeps launch.json when the session has not finished, the change is not committed, or the base .dotagents.json is not an object or has a capture of the wrong shape", () => {
+  const f = fixture({ capture: settingOf({}) });
   assert.equal(prepare(f).status, 0);
   fakeCapture(f, "exit 0\n");
   let text = launchFile(f);
@@ -146,29 +157,38 @@ test("capture stops before starting the command and keeps launch.json when the s
   assert.equal(unchecked.detail, `The worktree ${worktreeOf(f)} has uncommitted changes: M README.md`);
   assert.equal(launchFile(f), text);
 
-  const parent = moveBaseToParent(f);
-  git(worktreeOf(f), "reset", "--soft", parent);
-  commitChange(f);
-  text = launchFile(f);
-  const out = assertStopped(captureAt(f), "no-config");
-  assert.deepEqual(Object.keys(out), ["action", "ok", "reason", "detail"]);
-  assert.equal(
-    out.detail,
-    `The base commit ${parent} of ${worktreeOf(f)} has no .dotagents.json with a capture that is null or {command, destination, required}.`,
-  );
-  assert.equal(launchFile(f), text);
+  for (const content of ["[]\n", "not json\n", `${JSON.stringify({ capture: { command: "shot", destination: "media", required: true } })}\n`]) {
+    const base = baseWithSetting(f, content);
+    text = launchFile(f);
+    const out = assertStopped(captureAt(f), "invalid-capture");
+    assert.deepEqual(Object.keys(out), ["action", "ok", "reason", "detail"], content);
+    assert.equal(
+      out.detail,
+      `.dotagents.json at the base commit ${base} of ${worktreeOf(f)} is not a JSON object whose capture is omitted, null, or {command, destination, required}.`,
+      content,
+    );
+    assert.equal(launchFile(f), text, content);
+    fakeReviewer(f, CLEAN);
+    const reviewOut = assertStopped(review(f), "invalid-capture");
+    assert.equal(reviewOut.detail, out.detail, content);
+    assert.deepEqual(reviewCallsOf(f), [], content);
+    assert.equal(launchFile(f), text, content);
+  }
   assert.equal(callCount(f), 0);
 });
 
-test("capture with a null capture setting succeeds with three fields, keeps launch.json and HEAD, and creates no output directory", () => {
-  const f = implemented();
-  const text = launchFile(f);
-  const head = headOf(f);
-  const out = succeeded(f);
-  assert.deepEqual(out, { action: "capture", ok: true, decision: "not_configured" });
-  assert.equal(launchFile(f), text);
-  assert.equal(headOf(f), head);
-  assert.ok(!existsSync(outputPathOf(f, 1)));
+test("capture with no .dotagents.json, no capture key, or a null capture at the base succeeds with three fields, keeps launch.json and HEAD, and creates no output directory", () => {
+  for (const content of [null, `${JSON.stringify({ check: 1, ciChecks: "x" })}\n`, `${JSON.stringify({ capture: null })}\n`]) {
+    const f = implemented();
+    if (content !== null) baseWithSetting(f, content);
+    const text = launchFile(f);
+    const head = headOf(f);
+    const out = succeeded(f);
+    assert.deepEqual(out, { action: "capture", ok: true, decision: "not_configured" }, String(content));
+    assert.equal(launchFile(f), text, String(content));
+    assert.equal(headOf(f), head, String(content));
+    assert.ok(!existsSync(outputPathOf(f, 1)), String(content));
+  }
 });
 
 test("a required capture runs the command in the worktree with {harness} replaced and an empty output directory, and records one passed capture", () => {

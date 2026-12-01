@@ -296,7 +296,7 @@ test("while the new session runs, launch.json holds the agreed fields and an imp
   assert.equal(implementAt(f).status, 0);
   const [{ args, launch }] = implementCalls(f);
   const record = launch.implement as Record<string, unknown>;
-  assert.deepEqual(Object.keys(launch).sort(), ["base", "branch", "implement", "issue", "issue_digest", "repository"]);
+  assert.deepEqual(Object.keys(launch).sort(), ["base", "base_branch", "branch", "implement", "issue", "issue_digest", "repository"]);
   assert.deepEqual(Object.keys(record).sort(), ["issue_digest", "session_id", "started_at"]);
   assert.equal(record.session_id, flagValue(args, "--session-id"));
   assert.equal(record.issue_digest, digestOf(ISSUE_REPLY));
@@ -549,7 +549,7 @@ test("after launch.ts alone is killed by SIGKILL, implement stops with claude-le
   }
 });
 
-const SESSION_KEYS = ["issue", "repository", "branch", "base", "issue_digest"];
+const SESSION_KEYS = ["issue", "repository", "branch", "base", "base_branch", "issue_digest"];
 
 test("implement --fresh after published keeps publications unchanged between the prepare keys and implement, while claude runs and after it ends", () => {
   const f = publishedReady();

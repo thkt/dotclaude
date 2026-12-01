@@ -66,7 +66,7 @@ const mediaBody = (commit: string, media: string[]): string =>
     ...media.flatMap((path) => [`\`${path}\``, `![${path}](${path})`]),
     "## Remaining work and owners",
     "When this body was written, the draft publication, CI, the body and media checks, the switch to ready, and human approval were not complete.",
-    "- Assigned AI: publish this PR as a draft and confirm that CI on the same head (test) registers and succeeds.",
+    "- Assigned AI: publish this PR as a draft and confirm that every check reported on the same head succeeds, and that at least one check is reported.",
     `- Assigned AI: attach the media of the target commit (${media.join(", ")}) with \`gh pr edit --body-file\` and \`--attach\`, and confirm with \`launch.ts published\` that every media reference in the public body points at an uploaded file.`,
     "- Assigned AI: on the PR page, confirm that each media displays or plays and matches its path (rendered_media_check).",
     "- Assigned AI: compare the latest public body with the Issue, the target commit, the accepted review, and the verification results (published_body_check). After confirming the body, the media, and CI on the same head, recheck, switch to ready, and read it back (mark_ready). Keep the draft while anything is unconfirmed.",

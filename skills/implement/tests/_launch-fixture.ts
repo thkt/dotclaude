@@ -28,19 +28,9 @@ export const ISSUE = 42;
 
 export const FEATURE_TITLE = "[Feature] publish_gate.ts が、サブシェルの中の公開を見つける";
 
-export const CONFIG = {
-  repository: "owner/repo",
-  remote: "origin",
-  baseBranch: "main",
-  setup: [],
-  check: "true",
-  ciChecks: ["test"],
-  capture: null,
-};
-
 export const ISSUE_REPLY = { number: ISSUE, title: FEATURE_TITLE, body: "body", state: "OPEN" };
 
-export const REPO_REPLY = { nameWithOwner: "owner/repo", viewerPermission: "WRITE" };
+export const REPO_REPLY = { nameWithOwner: "owner/repo", viewerPermission: "WRITE", defaultBranchRef: { name: "main" } };
 
 const REAL_GIT = spawnSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
 
@@ -156,7 +146,7 @@ function reused<A extends unknown[]>(name: string, build: (...args: A) => Fixtur
   };
 }
 
-export const fixture = reused("fixture", (config: Record<string, unknown> | null = CONFIG): Fixture => {
+export const fixture = reused("fixture", (config: Record<string, unknown> | null = null): Fixture => {
   const f = layoutOf(newRoot());
   mkdirSync(f.bin);
   mkdirSync(f.logs);
@@ -165,6 +155,7 @@ export const fixture = reused("fixture", (config: Record<string, unknown> | null
   git(f.root, "clone", "-q", f.origin, f.repo);
   git(f.repo, "checkout", "-q", "-b", "main");
   commitFile(f.repo, "README.md", "readme\n");
+  commitFile(f.repo, "base.txt", "base\n");
   if (config !== null) commitFile(f.repo, ".dotagents.json", `${JSON.stringify(config)}\n`);
   git(f.repo, "push", "-q", "origin", "main");
   fakeGh(f, ISSUE_REPLY);
@@ -923,7 +914,7 @@ export const BRANCH = `feat/${ISSUE}-publish-gate-ts`;
 
 export const publishable = (f: Fixture, env: Record<string, string> = {}) => run(f, ["publishable", "--worktree", worktreeOf(f)], env);
 
-function buildAcceptedWithChanges(config: Record<string, unknown> = CONFIG, plan: Record<string, Step> = CLEAN): Fixture {
+function buildAcceptedWithChanges(config: Record<string, unknown> | null = null, plan: Record<string, Step> = CLEAN): Fixture {
   const f = fixture(config);
   assert.equal(prepare(f).status, 0);
   fakeClaude(f, `echo changed >> README.md\necho new > NEW.md\n${COMMIT_CHANGE}${SESSION_REPLY}`);
@@ -1061,7 +1052,7 @@ export const expectedBody = ({ commit, code = "code reason", findings = [], docu
     ...documents,
     "## Remaining work and owners",
     "When this body was written, the draft publication, CI, the body check, the switch to ready, and human approval were not complete.",
-    "- Assigned AI: publish this PR as a draft and confirm that CI on the same head (test) registers and succeeds.",
+    "- Assigned AI: publish this PR as a draft and confirm that every check reported on the same head succeeds, and that at least one check is reported.",
     ...handoff,
     "- Assigned AI: compare the latest public body with the Issue, the target commit, the accepted review, and the verification results (published_body_check). After confirming the body and CI on the same head, recheck, switch to ready, and read it back (mark_ready). Keep the draft while anything is unconfirmed.",
     "- Human: decide any change to requirements or permissions, and decide review, approval, and merge.",
@@ -1113,7 +1104,7 @@ export function fakeCapture(f: Fixture, body: string): void {
 }
 
 function buildCapturing(setting: CaptureSetting = {}, body = WRITE_PNG): Fixture {
-  const f = fixture({ ...CONFIG, check: setting.check ?? COUNT_CHECK, capture: settingOf(setting) });
+  const f = fixture({ check: setting.check ?? COUNT_CHECK, capture: settingOf(setting) });
   writeFileSync(join(f.logs, "shot.png"), PNG);
   assert.equal(prepare(f).status, 0);
   fakeClaude(f, COMMIT_CHANGE + SESSION_REPLY);
@@ -1263,7 +1254,7 @@ const livePull = () => {
     draft: true,
     user: { login: "launch-test" },
     head: { ref: s.branch, sha: head.status === 0 ? head.stdout.trim() : null, repo: { full_name: "owner/repo" } },
-    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    base: { ref: state.pr.base || "main", repo: { full_name: "owner/repo" } },
     body: state.pr.body,
   };
 };
@@ -1282,7 +1273,7 @@ if (call === "issue") {
   const body = fs.readFileSync(bodyFile, "utf8");
   record(body);
   const remember = () => {
-    state.pr = { number: 9, body };
+    state.pr = { number: 9, body, base: flag("--base") };
     save();
   };
   if ((plan.failCreate || []).includes(index)) {

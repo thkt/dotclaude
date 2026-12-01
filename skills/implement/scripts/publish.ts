@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git } from "../../../hooks/_lib/gate_record.ts";
-import { agreedIssueOf, ASSESSED, baseConfigOf, isDigest, isPositiveInteger, isUniqueNames, type Launch, listOf, nonEmpty, notDoneOf, notPrepared, objectOf, oneLine, outputOf, type Prepared, preparedAt, type Problem, publishTargetProblem, remoteProblem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
+import { agreedIssueOf, ASSESSED, isDigest, isPositiveInteger, listOf, nonEmpty, notDoneOf, notPrepared, objectOf, oneLine, outputOf, type Prepared, preparedAt, type Problem, publishTargetOf, REMOTE, remoteProblem, type Result, runQuiet, stopped, type WorktreeCall, writeLaunch } from "./launch-state.ts";
 import { captureConfigOf } from "./capture.ts";
 import { currentReviewOf, nextOf, publishedFieldsOf } from "./rounds.ts";
 
@@ -52,15 +52,6 @@ const headStateOf = (worktree: string, base: string, tree: unknown, last: Public
   return { reason: "commit-mismatch", detail };
 };
 
-const publishConfigOf = (worktree: string, { base, repository }: Launch): { remote: string; baseBranch: string } | Problem => {
-  const config = baseConfigOf(worktree, base);
-  if (config !== null && nonEmpty(config.remote) && nonEmpty(config.baseBranch) && config.repository === repository) {
-    return { remote: config.remote, baseBranch: config.baseBranch };
-  }
-  const detail = `The base commit ${base} of ${worktree} has no .dotagents.json with remote and baseBranch strings and the repository ${repository}.`;
-  return { reason: "no-config", detail };
-};
-
 const actorOf = (worktree: string): string | Problem => {
   const user = runQuiet("gh", ["api", "user", "--jq", ".login"], worktree);
   if (user.status === 0 && nonEmpty(user.stdout)) return user.stdout.trim();
@@ -101,7 +92,6 @@ interface PublishFacts {
   head: string | null;
   last: Publication | null;
   state: HeadState;
-  config: { remote: string; baseBranch: string };
   actor: string;
 }
 
@@ -122,20 +112,20 @@ const publishFactsOf = (worktree: string): PublishFacts | Problem => {
   if (last !== null && "reason" in last) return last;
   const state = headStateOf(worktree, launch.base, tree, last);
   if (typeof state !== "string") return state;
-  const config = publishConfigOf(worktree, launch);
-  if ("reason" in config) return config;
-  const target = remoteProblem(worktree, config.remote, launch.repository) ?? publishTargetProblem(launch.repository, worktree);
-  if (target !== null) return target;
+  const remote = remoteProblem(worktree, launch.repository);
+  if (remote !== null) return remote;
+  const target = publishTargetOf(launch.repository, worktree);
+  if ("reason" in target) return target;
   const actor = actorOf(worktree);
   if (typeof actor !== "string") return actor;
-  return { prepared, tree, head: git(["rev-parse", "HEAD"], worktree), last, state, config, actor };
+  return { prepared, tree, head: git(["rev-parse", "HEAD"], worktree), last, state, actor };
 };
 
-const publishFields = ({ prepared: { launch }, config, tree, actor }: PublishFacts, commit: string | null) => ({
+const publishFields = ({ prepared: { launch }, tree, actor }: PublishFacts, commit: string | null) => ({
   issue: launch.issue,
   repository: launch.repository,
-  remote: config.remote,
-  base_branch: config.baseBranch,
+  remote: REMOTE,
+  base_branch: launch.base_branch,
   branch: launch.branch,
   base: launch.base,
   commit,
@@ -150,7 +140,7 @@ const differingOf = (pull: Record<string, unknown>, facts: PublishFacts, commit:
   if (objectOf(pull.user)?.login !== facts.actor) differing.push("author");
   if (headShaOf(pull) !== commit) differing.push("head");
   const base = objectOf(pull.base);
-  if (base?.ref !== facts.config.baseBranch || objectOf(base?.repo)?.full_name !== facts.prepared.launch.repository) {
+  if (base?.ref !== facts.prepared.launch.base_branch || objectOf(base?.repo)?.full_name !== facts.prepared.launch.repository) {
     differing.push("base");
   }
   return differing;
@@ -168,7 +158,7 @@ const selectedPullOf = (worktree: string, facts: PublishFacts): { pull: Record<s
   if (selected.length === 0) {
     const detail =
       facts.last === null
-        ? `No open pull request of ${repository} uses the branch ${branch}. If the commit ${facts.head} is not published yet, push it and open a draft pull request into ${facts.config.baseBranch}, then call again.`
+        ? `No open pull request of ${repository} uses the branch ${branch}. If the commit ${facts.head} is not published yet, push it and open a draft pull request into ${facts.prepared.launch.base_branch}, then call again.`
         : `No open pull request of ${repository} uses the branch ${branch}. The pull request ${facts.last.url} that launch.json records is closed or merged.`;
     return { reason: "no-pr", detail };
   }
@@ -294,7 +284,7 @@ const publishedPullOf = (
   const { last, state } = facts;
   if (state === "stacked" && last !== null && headShaOf(pull) === last.commit) {
     const { branch } = facts.prepared.launch;
-    const detail = `The pull request ${pull.html_url} still has the published commit ${last.commit} as its head. Push the commit ${facts.head} to the branch ${branch} of ${facts.config.remote}, then call again.`;
+    const detail = `The pull request ${pull.html_url} still has the published commit ${last.commit} as its head. Push the commit ${facts.head} to the branch ${branch} of ${REMOTE}, then call again.`;
     return { reason: "not-pushed", detail };
   }
   const built = bodyTextOf(worktree, facts, mediaAt);
@@ -330,7 +320,7 @@ const recordPublication = (action: "publish" | "published", facts: PublishFacts,
     url: pull.html_url,
     commit: facts.head,
     tree: facts.tree,
-    base_branch: facts.config.baseBranch,
+    base_branch: facts.prepared.launch.base_branch,
     actor: facts.actor,
     body_digest: sha256Of(publicBody),
     at: new Date().toISOString(),
@@ -412,7 +402,7 @@ const sharePull = (worktree: string, facts: PublishFacts, { title, bodyFile, bui
   const { repository, branch } = facts.prepared.launch;
   const { text, media } = built;
   if (pull === null) {
-    const args = ["pr", "create", "--draft", "--repo", repository, "--base", facts.config.baseBranch, "--head", branch, "--title", title, "--body-file", bodyFile];
+    const args = ["pr", "create", "--draft", "--repo", repository, "--base", facts.prepared.launch.base_branch, "--head", branch, "--title", title, "--body-file", bodyFile];
     const created = runQuiet("gh", args, worktree);
     if (created.status !== 0) return commandFailure("pr-create-failed", "gh pr create", created);
     const number = createdNumberOf(created.stdout);
@@ -448,10 +438,10 @@ export const publish = ({ worktree }: WorktreeCall): Result => {
   const existing = "reason" in ready ? pushedPullOf(worktree, facts, built) : { pull: ready.pull ?? null };
   if ("reason" in existing) return stop(existing);
 
-  const remoteHead = remoteHeadOf(worktree, facts.config.remote, launch.branch);
+  const remoteHead = remoteHeadOf(worktree, REMOTE, launch.branch);
   if ("reason" in remoteHead) return stop(remoteHead);
   const pushed = remoteHead.sha !== commit;
-  const pushFailure = pushed ? pushCommit(worktree, facts.config.remote, commit, launch.branch) : null;
+  const pushFailure = pushed ? pushCommit(worktree, REMOTE, commit, launch.branch) : null;
   if (pushFailure !== null) return stop(pushFailure);
   const title = `${agreed.found.title} (#${launch.issue})`;
   const shared = sharePull(worktree, facts, { title, bodyFile, built, pull: existing.pull, pushed });
@@ -570,12 +560,7 @@ const mediaOf = (worktree: string, base: string, commit: string): string[] => {
 
 const bodyTextOf = (worktree: string, facts: PublishFacts, mediaAt = "HEAD"): { text: string; media: string[] } | Problem => {
   const { stored, launch } = facts.prepared;
-  const { issue, repository, base } = launch;
-  const ciChecks = baseConfigOf(worktree, base)?.ciChecks;
-  if (!isUniqueNames(ciChecks) || ciChecks.length === 0) {
-    const detail = `The base commit ${base} of ${worktree} has no .dotagents.json with ciChecks.`;
-    return { reason: "no-config", detail };
-  }
+  const { issue, repository } = launch;
   const fields = bodyFieldsOf(worktree, stored);
   if ("reason" in fields) return fields;
   const media = mediaOf(worktree, launch.base, mediaAt);
@@ -606,7 +591,7 @@ const bodyTextOf = (worktree: string, facts: PublishFacts, mediaAt = "HEAD"): { 
     ...mediaSection(media),
     "## Remaining work and owners",
     `When this body was written, the draft publication, CI, the ${media.length === 0 ? "body check" : "body and media checks"}, the switch to ready, and human approval were not complete.`,
-    `- Assigned AI: publish this PR as a draft and confirm that CI on the same head (${ciChecks.join(", ")}) registers and succeeds.`,
+    "- Assigned AI: publish this PR as a draft and confirm that every check reported on the same head succeeds, and that at least one check is reported.",
     ...mediaSteps(media),
     ...fields.handoff.map((step) => `- ${publicText(step)}`),
     `- Assigned AI: compare the latest public body with the Issue, the target commit, the accepted review, and the verification results (published_body_check). After confirming ${media.length === 0 ? "the body and CI" : "the body, the media, and CI"} on the same head, recheck, switch to ready, and read it back (mark_ready). Keep the draft while anything is unconfirmed.`,

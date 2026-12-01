@@ -10,6 +10,7 @@ import {
   CLEAN,
   CLIP,
   FEATURE_TITLE,
+  REPO_REPLY,
   type Fixture,
   ISSUE,
   LIST,
@@ -35,10 +36,12 @@ import {
   commitChange,
   publicationsOf,
   publish,
+  published,
   publishedOnce,
   rejected,
   remotesOf,
   review,
+  rewriteLaunch,
   sha256,
   stacked,
   twoMedia,
@@ -85,6 +88,23 @@ const stackedAndPushed = (prBody: (f: Fixture) => string): Fixture => {
   onOrigin(f, headOf(f), { number: 9, body: prBody(f) });
   return f;
 };
+
+test("publish opens the pull request into launch.json's base_branch, and published accepts that pull request and records the same base_branch", () => {
+  const f = committed();
+  rewriteLaunch(f, (stored) => ({ ...stored, base_branch: "develop" }));
+  fakePublishGh(f);
+  const out = succeeded(f);
+  assert.equal(out.base_branch, "develop");
+  const [{ args }] = ghCallsOf(f, "create");
+  assert.deepEqual(flagsOf(args, "--base"), ["develop"]);
+  assert.equal(publicationsOf(f)[0].base_branch, "develop");
+  const result = published(f);
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+  assert.equal(outputOf(result).base_branch, "develop");
+  const publications = publicationsOf(f);
+  assert.equal(publications.length, 2);
+  assert.equal(publications[1].base_branch, "develop");
+});
 
 test("publish on a committed accepted worktree pushes the commit to the branch, opens one draft pull request, records the publication, and prints the published fields with pushed and created", () => {
   const f = committed();
@@ -155,7 +175,7 @@ test("publish stops with the reason publishable gives, and neither pushes nor op
     ["not-accepted", rejected, {}, () => {}],
     ["remote-mismatch", committed, {}, (f) => fakeGit(f, remotesOf("origin", "https://github.com/other/repo.git"))],
     ["gh-host", committed, { GH_HOST: "example.com" }, () => {}],
-    ["no-permission", committed, {}, (f) => fakePublishGh(f, { repo: { nameWithOwner: "owner/repo", viewerPermission: "READ" } })],
+    ["no-permission", committed, {}, (f) => fakePublishGh(f, { repo: { ...REPO_REPLY, viewerPermission: "READ" } })],
     ["already-published", publishedOnce, {}, () => {}],
   ];
   for (const [reason, arrange, env, change] of cases) {

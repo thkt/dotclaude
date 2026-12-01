@@ -152,15 +152,6 @@ test("published replaces a publications value that is not an array with one publ
 });
 
 test("published stops with the reason and detail publishable gives for each state publishable rejects before reading the actor, and keeps launch.json", () => {
-  const withConfigless = (): Fixture => {
-    const f = acceptedWithChanges();
-    const worktree = worktreeOf(f);
-    const bare = git(worktree, "rev-parse", `${launchRecord(worktree).base}^`);
-    const commit = git(worktree, "commit-tree", String(lastReview(f).tree), "-p", bare, "-m", "reviewed change");
-    git(worktree, "reset", "-q", "--soft", commit);
-    rewriteLaunch(f, (stored) => ({ ...stored, base: bare }));
-    return f;
-  };
   const cases: [string, () => { f: Fixture; worktree: string; env?: Record<string, string> }][] = [
     [
       "not-prepared",
@@ -202,13 +193,6 @@ test("published stops with the reason and detail publishable gives for each stat
       },
     ],
     [
-      "no-config",
-      () => {
-        const f = withConfigless();
-        return { f, worktree: worktreeOf(f) };
-      },
-    ],
-    [
       "gh-host",
       () => {
         const f = publishedReady();
@@ -235,7 +219,7 @@ test("published stops with the reason and detail publishable gives for each stat
       "repository-mismatch",
       () => {
         const f = committed();
-        fakeGh(f, ISSUE_REPLY, { nameWithOwner: "other/repo", viewerPermission: "WRITE" }, { pulls: JSON.stringify([matchingPull(f)]) });
+        fakeGh(f, ISSUE_REPLY, { ...REPO_REPLY, nameWithOwner: "other/repo" }, { pulls: JSON.stringify([matchingPull(f)]) });
         return { f, worktree: worktreeOf(f) };
       },
     ],
@@ -243,7 +227,7 @@ test("published stops with the reason and detail publishable gives for each stat
       "no-permission",
       () => {
         const f = committed();
-        fakeGh(f, ISSUE_REPLY, { nameWithOwner: "owner/repo", viewerPermission: "READ" }, { pulls: JSON.stringify([matchingPull(f)]) });
+        fakeGh(f, ISSUE_REPLY, { ...REPO_REPLY, viewerPermission: "READ" }, { pulls: JSON.stringify([matchingPull(f)]) });
         return { f, worktree: worktreeOf(f) };
       },
     ],

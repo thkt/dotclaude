@@ -158,19 +158,22 @@ test("publishable stops with not-done when the reviewed change is split into two
   assert.match(String(out.detail), /^HEAD of the worktree /);
 });
 
-test("publishable stops with no-config when the base commit has no .dotagents.json", () => {
-  const f = acceptedWithChanges();
+test("publishable takes the base branch from launch.json's base_branch and succeeds when the base commit has no .dotagents.json", () => {
+  const f = committed();
   const worktree = worktreeOf(f);
-  const bare = git(worktree, "rev-parse", `${launchRecord(worktree).base}^`);
-  assert.notEqual(spawnSync("git", ["cat-file", "-e", `${bare}:.dotagents.json`], { cwd: worktree }).status, 0);
-  const commit = git(worktree, "commit-tree", String(lastReview(f).tree), "-p", bare, "-m", "reviewed change");
-  git(worktree, "reset", "-q", "--soft", commit);
-  rewriteLaunch(f, (stored) => ({ ...stored, base: bare }));
-  const out = assertStopped(publishable(f), "no-config");
-  assert.equal(
-    out.detail,
-    `The base commit ${bare} of ${worktree} has no .dotagents.json with remote and baseBranch strings and the repository owner/repo.`,
-  );
+  assert.notEqual(spawnSync("git", ["cat-file", "-e", `${launchRecord(worktree).base}:.dotagents.json`], { cwd: worktree }).status, 0);
+  rewriteLaunch(f, (stored) => ({ ...stored, base_branch: "develop" }));
+  const result = publishable(f);
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+  assert.equal(outputOf(result).base_branch, "develop");
+});
+
+test("publishable stops with not-prepared when launch.json has no base_branch or an empty one", () => {
+  for (const value of [undefined, ""]) {
+    const f = committed();
+    rewriteLaunch(f, ({ base_branch: _dropped, ...rest }) => (value === undefined ? rest : { ...rest, base_branch: value }));
+    assertStopped(publishable(f), "not-prepared");
+  }
 });
 
 test("publishable on a committed worktree stops with the publish target reasons, with action publishable and no issue", () => {
@@ -195,15 +198,15 @@ test("publishable on a committed worktree stops with the publish target reasons,
     [
       "repository-mismatch",
       (f) => {
-        fakeGh(f, ISSUE_REPLY, { nameWithOwner: "other/repo", viewerPermission: "WRITE" });
+        fakeGh(f, ISSUE_REPLY, { ...REPO_REPLY, nameWithOwner: "other/repo" });
         return {};
       },
-      "GitHub names the repository other/repo, which differs from repository owner/repo in .dotagents.json.",
+      "GitHub names the repository other/repo, which differs from owner/repo, the repository that remote origin points at.",
     ],
     [
       "no-permission",
       (f) => {
-        fakeGh(f, ISSUE_REPLY, { nameWithOwner: "owner/repo", viewerPermission: "READ" });
+        fakeGh(f, ISSUE_REPLY, { ...REPO_REPLY, viewerPermission: "READ" });
         return {};
       },
       "The permission of the gh user on owner/repo is READ, which cannot push.",
@@ -218,7 +221,7 @@ test("publishable on a committed worktree stops with the publish target reasons,
     if (reason === "remote-mismatch") {
       assert.equal(
         out.detail,
-        `The fetch and push URLs of remote origin in ${worktreeOf(f)} do not all point at owner/repo on github.com. Fix .dotagents.json or the remote.`,
+        `The fetch and push URLs of remote origin in ${worktreeOf(f)} point at other/repo, not at owner/repo on github.com. Fix the remote.`,
       );
     }
     if (reason === "repo-unreadable") assert.ok(String(out.detail).startsWith("gh could not read the repository owner/repo: "));

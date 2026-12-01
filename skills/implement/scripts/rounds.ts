@@ -344,7 +344,8 @@ const changeDuringReviews = (tree: string | null, after: string | null, launch: 
 
 const capturedReviewOf = (worktree: string, stored: Record<string, unknown>, launch: Launch, tree: string | null): string | null | Problem => {
   const config = captureConfigOf(worktree, launch.base);
-  if (config === null || "reason" in config) return null;
+  if (config === null) return null;
+  if ("reason" in config) return config;
   if (tree === null) return { reason: "capture-unavailable", detail: `The working tree of ${worktree} has no tree id.` };
   const passed = lastPassedOf(listOf(stored, "captures"));
   const decision = captureDecisionOf(worktree, launch.base, config, tree, passed);
