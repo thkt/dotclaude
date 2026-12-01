@@ -6,7 +6,8 @@
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
     "CLAUDE_CODE_NO_FLICKER": "1",
     "CLAUDE_CODE_TMPDIR": "/tmp/claude",
-    "ENABLE_TOOL_SEARCH": "true"
+    "ENABLE_TOOL_SEARCH": "true",
+    "DR_HOME": "/Users/thkt/GitHub/decisions"
   },
   "attribution": {
     "commit": "",
@@ -118,6 +119,7 @@
     ],
     "defaultMode": "auto"
   },
+  "model": "fable",
   "statusLine": {
     "type": "command",
     "command": "~/.claude/hooks/lifecycle/statusline.sh",
@@ -130,7 +132,13 @@
     "html@skills": true,
     "typesafe@typesafe-ai": true,
     "redact@thkt-mods": true,
-    "figma@claude-plugins-official": true
+    "yomiyasu@yomiyasu": true,
+    "design@synced": false,
+    "data@synced": false,
+    "engineering@synced": false,
+    "productivity@synced": false,
+    "enterprise-search@synced": false,
+    "setup-feedback-loop@feedback-loop": true
   },
   "extraKnownMarketplaces": {
     "agent-browser": {
@@ -162,6 +170,24 @@
         "source": "directory",
         "path": "/Users/thkt/.claude/mods"
       }
+    },
+    "yomiyasu": {
+      "source": {
+        "source": "github",
+        "repo": "nanaism/yomiyasu"
+      }
+    },
+    "a11y-specialist-skills": {
+      "source": {
+        "source": "github",
+        "repo": "masuP9/a11y-specialist-skills"
+      }
+    },
+    "feedback-loop": {
+      "source": {
+        "source": "github",
+        "repo": "thkt/feedback-loop"
+      }
     }
   },
   "outputStyle": "Concise",
@@ -175,16 +201,29 @@
         "raw.githubusercontent.com",
         "github.com",
         "code.claude.com",
+        "registry.npmjs.org",
         "index.crates.io",
         "static.crates.io"
       ],
       "allowLocalBinding": true
     },
     "filesystem": {
-      "allowWrite": ["~/.Trash", "~/.claude/.git", "~/.cargo/registry", "~/.cargo/git"]
+      "allowWrite": [
+        "~/.Trash",
+        "~/.claude/.git",
+        "~/GitHub/decisions",
+        "~/.bun/install/cache",
+        "~/.npm",
+        "~/.cargo/registry",
+        "~/.cargo/git",
+        "~/GitHub/personal/cantle-home/.git/modules"
+      ]
     },
     "enableWeakerNetworkIsolation": true,
-    "excludedCommands": ["afplay", "scout"]
+    "excludedCommands": [
+      "afplay",
+      "scout"
+    ]
   },
   "effortLevel": "high",
   "modelSettings": {
