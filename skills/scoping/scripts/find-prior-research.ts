@@ -18,38 +18,21 @@ function words(text: string): Set<string> {
   return new Set(text.split("-").filter((w) => w !== ""));
 }
 
-function intersectionSize(a: Set<string>, b: Set<string>): number {
-  let count = 0;
-  for (const word of a) {
-    if (b.has(word)) count++;
-  }
-  return count;
-}
-
-function isFile(path: string): boolean {
-  try {
-    return lstatSync(path).isFile();
-  } catch {
-    return false;
-  }
-}
-
 function withinRepository(path: string, repositoryRoot: string): boolean {
   const resolved = relative(repositoryRoot, realpathSync(path));
   return resolved !== ".." && !resolved.startsWith(`..${sep}`) && !isAbsolute(resolved);
 }
 
-function entries(directory: string, recursive: boolean, repositoryRoot: string): string[] {
+function entries(directory: string, recursive: boolean, repositoryRoot: string, prefix = ""): string[] {
   try {
     if (!lstatSync(directory).isDirectory() || !withinRepository(directory, repositoryRoot))
       return [];
-    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
-      recursive && entry.isDirectory()
-        ? entries(join(directory, entry.name), true, repositoryRoot).map((name) =>
-            join(entry.name, name),
-          )
-        : [entry.name],
-    );
+    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      const name = prefix ? join(prefix, entry.name) : entry.name;
+      return recursive && entry.isDirectory()
+        ? entries(join(directory, entry.name), true, repositoryRoot, name)
+        : [name];
+    });
   } catch {
     return [];
   }
@@ -57,44 +40,49 @@ function entries(directory: string, recursive: boolean, repositoryRoot: string):
 
 function candidateFor(
   root: string,
-  name: string,
+  file: string,
   all: boolean,
   slugWords: Set<string>,
+  aliasesByIdentity: Map<string, string[]> | null,
 ): Candidate | null {
-  if (!name.endsWith(".md") || (all && basename(name) === "README.md")) return null;
-  const path = join(root, name);
-  if (!isFile(path)) return null;
-  const stem = name.slice(0, -".md".length).replace(DATE_PREFIX, "");
-  const shared = intersectionSize(slugWords, words(stem));
-  return !all && shared === 0 ? null : { file: name, shared };
-}
-
-function recordOriginal(row: Candidate, root: string, originals: Map<string, Candidate>): boolean {
-  const path = join(root, row.file);
-  const identity = `${row.file}\0${readFileSync(path, "utf8")}`;
-  const prior = originals.get(identity);
-  if (prior) {
-    prior.aliases?.push(path);
-    return false;
+  if (!file.endsWith(".md") || (all && basename(file) === "README.md")) return null;
+  const path = join(root, file);
+  try {
+    if (!lstatSync(path).isFile()) return null;
+  } catch {
+    return null;
   }
-  row.path = path;
-  row.aliases = [path];
-  originals.set(identity, row);
-  return true;
+
+  let shared = 0;
+  if (!all) {
+    const terms = words(file.slice(0, -".md".length).replace(DATE_PREFIX, ""));
+    for (const word of slugWords) if (terms.has(word)) shared++;
+    if (shared === 0) return null;
+  }
+  if (aliasesByIdentity === null) return { file, shared };
+
+  const identity = `${file}\0${readFileSync(path, "utf8")}`;
+  const prior = aliasesByIdentity.get(identity);
+  if (prior) {
+    prior.push(path);
+    return null;
+  }
+  const aliases = [path];
+  aliasesByIdentity.set(identity, aliases);
+  return { file, shared, path, aliases };
 }
 
 export function main(argv: readonly string[]): number {
   const all = argv[0] === "--all";
   const slugWords = words(all ? "" : (argv[0] ?? ""));
   const roots = argv.length > 1 ? argv.slice(1).map((root) => root || ".") : ["."];
-  const includePaths = roots.length > 1 || all;
+  const aliasesByIdentity = roots.length > 1 || all ? new Map<string, string[]>() : null;
   const candidates: Candidate[] = [];
   const repositoryRoot = realpathSync(".");
-  const originals = new Map<string, Candidate>();
   for (const root of roots) {
     for (const name of entries(root, all, repositoryRoot)) {
-      const row = candidateFor(root, name, all, slugWords);
-      if (row && (!includePaths || recordOriginal(row, root, originals))) candidates.push(row);
+      const row = candidateFor(root, name, all, slugWords, aliasesByIdentity);
+      if (row) candidates.push(row);
     }
   }
   candidates.sort((a, b) => b.shared - a.shared || a.file.localeCompare(b.file));

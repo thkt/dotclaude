@@ -161,21 +161,21 @@ test("manual all scan traverses nested originals and preserves their root-relati
   withTempHome((home) => {
     const repo = mkdtempSync(join(tmpdir(), "research-nested-"));
     try {
-      for (const dir of ["docs/research/partition", "docs/research/other", "research/partition"])
+      for (const dir of ["docs/research/partition/deeper", "docs/research/other", "research/partition/deeper"]) {
         mkdirSync(join(repo, dir), { recursive: true });
-      for (const dir of ["docs/research/partition", "docs/research/other", "research/partition"])
         writeFileSync(join(repo, dir, "topic.md"), "same content\n");
+      }
       symlinkSync(join(repo, "docs/research"), join(repo, "docs/research/loop"));
       const run = runCli(SCRIPT, home, "", ["--all", "docs/research", "research"], { cwd: repo });
       assert.equal(run.status, 0, run.stderr);
       const rows = JSON.parse(run.stdout).candidates;
       assert.deepEqual(
         rows.map((row: { file: string }) => row.file),
-        ["other/topic.md", "partition/topic.md"],
+        ["other/topic.md", "partition/deeper/topic.md"],
       );
       assert.deepEqual(rows[1].aliases, [
-        "docs/research/partition/topic.md",
-        "research/partition/topic.md",
+        "docs/research/partition/deeper/topic.md",
+        "research/partition/deeper/topic.md",
       ]);
     } finally {
       rmSync(repo, { recursive: true, force: true });
