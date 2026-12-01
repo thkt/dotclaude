@@ -10,7 +10,6 @@ const USAGE =
   "  flow:  generate | update\n" +
   "exit: 0 if no errors (warnings allowed), 1 if errors\n";
 
-const REQUIRED_SECTIONS = ["Outcome state", "Behavior", "Non-goals", "Constraints"] as const;
 const FILLED_SECTIONS = ["Behavior", "Non-goals", "Constraints"] as const;
 const INDICATORS = ["Time", "Error rate", "Value"] as const;
 
@@ -37,19 +36,23 @@ function sectionBody(text: string, heading: string): string | null {
 }
 
 function isUnfilled(body: string): boolean {
-  for (const line of body.split("\n")) {
+  return body.split("\n").every((line) => {
     const content = line.replace(/^\s*([-*]|\d+\.)\s*/, "").trim();
-    if (content === "" || content.toUpperCase() === "TBD") continue;
-    return false;
-  }
-  return true;
+    return content === "" || content.toUpperCase() === "TBD";
+  });
 }
 
-function placeholdersLeft(text: string): string[] {
-  const found: string[] = [];
-  for (const match of text.matchAll(PLACEHOLDER_LINE)) found.push(match[1]);
-  for (const match of text.matchAll(PLACEHOLDER_CELL)) found.push(match[1]);
-  return found;
+function checkPlaceholders(text: string, results: Results): void {
+  let count = 0;
+  let first = "";
+  for (const pattern of [PLACEHOLDER_LINE, PLACEHOLDER_CELL]) {
+    for (const match of text.matchAll(pattern)) {
+      first ||= match[1];
+      count++;
+    }
+  }
+  if (count > 0) results.errors.push(`placeholder_left:${count} [${first}]`);
+  else results.checks.push("placeholder=none");
 }
 
 function checkIndicators(text: string, results: Results): void {
@@ -94,31 +97,21 @@ export function main(argv: readonly string[]): number {
 
   const text = readFileSync(target, "utf8");
 
-  for (const section of REQUIRED_SECTIONS) {
-    if (sectionBody(text, section) === null) {
+  const unfilled = new Set<string>();
+  for (const section of ["Outcome state", ...FILLED_SECTIONS]) {
+    const body = sectionBody(text, section);
+    if (section !== "Outcome state" && isUnfilled(body ?? "")) unfilled.add(section);
+    if (body === null) {
       results.errors.push(`missing_section:${section}`);
     } else {
       results.checks.push(`section:${section}=ok`);
     }
   }
 
-  const left = placeholdersLeft(text);
-  if (left.length > 0) {
-    results.errors.push(`placeholder_left:${left.length} [${left[0]}]`);
-  } else {
-    results.checks.push("placeholder=none");
-  }
-
-  const unfilled = FILLED_SECTIONS.filter((section) =>
-    isUnfilled(sectionBody(text, section) ?? ""),
-  );
-  const behaviorUnfilled = unfilled.includes("Behavior");
-  if (behaviorUnfilled) {
-    results.checks.push("behavior=unfilled");
-  }
-  if (unfilled.length === FILLED_SECTIONS.length) {
-    results.checks.push("all_sections=unfilled");
-  }
+  checkPlaceholders(text, results);
+  const behaviorUnfilled = unfilled.has("Behavior");
+  if (behaviorUnfilled) results.checks.push("behavior=unfilled");
+  if (unfilled.size === FILLED_SECTIONS.length) results.checks.push("all_sections=unfilled");
 
   checkIndicators(text, results);
 
