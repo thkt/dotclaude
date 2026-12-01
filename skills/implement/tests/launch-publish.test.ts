@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  ASSESSMENTS,
   ASSET_A,
   BRANCH,
   CHANGED_BODY,
@@ -39,6 +40,7 @@ import {
   rejected,
   remotesOf,
   review,
+  rewriteLastIndependent,
   sha256,
   stacked,
   twoMedia,
@@ -385,6 +387,17 @@ test("publish stops with the reason published gives when the pull request read b
     );
     assert.equal(publicationCount(f), 0, label);
   }
+});
+
+test("publish records the publication when the review text holds a NUL escape that GitHub stores as the caret notation", () => {
+  const f = committed();
+  rewriteLastIndependent(f, (independent) => ({ ...independent, assessments: { ...ASSESSMENTS, code: "keeps \\u0000list as is" } }));
+  fakePublishGh(f);
+  const out = succeeded(f);
+  const publications = publicationsOf(f);
+  assert.equal(publications.length, 1);
+  assert.equal(out.body_digest, publications[0].body_digest);
+  assert.ok(readFileSync(bodyFileOf(f), "utf8").includes("keeps \\^@list as is"));
 });
 
 test("publish leaves no file under launch-holders after it succeeds", () => {
