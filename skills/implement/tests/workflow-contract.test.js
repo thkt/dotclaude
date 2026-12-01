@@ -15,7 +15,9 @@ test("scoping names the three handlings of a step launch.ts cannot carry out, an
   const section = sufficiency.slice(sufficiency.indexOf(heading), sufficiency.indexOf("## Questions and re-evaluation"));
   const rows = section.split("\n").filter((line) => line.startsWith("| ") && !/^\| (Handling|-)/.test(line));
   assert.equal(rows.length, 3, "the handlings an Issue may agree on");
-  assert.match(sufficiency, /the `check` of `\.dotagents\.json`, the capture, and CI when publishing/);
+  assert.match(sufficiency, /inside a run of `launch\.ts` are exactly three: `check`, the capture, and CI when publishing/);
+  const sufficiencyJa = readFileSync(join(root, ".ja", "skills", "scoping", "references", "sufficiency.md"), "utf8");
+  assert.match(sufficiencyJa, /`launch\.ts` の実行の中で走る検証は、`check`、撮影、公開するときの CI の 3 つだけ/);
   const phase1 = skill.slice(skill.indexOf("## Phase 1"), skill.indexOf("## Phase 2"));
   assert.ok(phase1.includes("§ Handling a step `launch.ts` cannot carry out"), "Phase 1 does not name the section");
   for (const row of rows) {

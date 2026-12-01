@@ -24,11 +24,11 @@ Issue を経ない変更は `/sweep`、`/dr`、`/outcome` が自分で draft PR 
 
 ## /implement
 
-`/implement <Issue 番号>` が起動前に確認し、`skills/implement/scripts/launch.ts` を呼ぶ。対象 repo の root には `repository`、`remote`、`baseBranch`、`setup`、`check`、`ciChecks`、`capture` を持つ `.dotagents.json` が要る。
+`/implement <Issue 番号>` が起動前に確認し、`skills/implement/scripts/launch.ts` を呼ぶ。対象 repo に、`launch.ts` のための設定ファイルは要らない。`launch.ts` は、remote `origin` の URL から repository を求め、gh が返す default branch を base にする。
 
 | Phase     | 内容                                                                                |
 | --------- | ----------------------------------------------------------------------------------- |
-| Target    | `.dotagents.json` と Issue を読み、実行の対象を確かめる                             |
+| Target    | Issue と対象 repo の remote を読み、実行の対象を確かめる                             |
 | Prepare   | 隔離 worktree を用意し、submodule を取り出し、lockfile から依存を入れる             |
 | Implement | 1 回の実装パス                                                                      |
 | Verify    | capture、独立レビュー、修正を、レビューが受け入れられるまで繰り返す                 |

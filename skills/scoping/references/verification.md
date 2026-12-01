@@ -45,5 +45,5 @@ Before publishing the Issue, try each premise the Issue imposes on the implement
 | Premise shape | How to try it |
 | --- | --- |
 | A sentence the Issue requires to be inserted verbatim | Run it through the lint that covers the destination file. For a sentence going into Markdown under `.ja/`, write it to a temporary file and run textlint on it |
-| A premise stating "holds for every target" or "does not fail when removed" | Try it on every target. Apply the deletion or replacement mechanically in a temporary worktree, and run the `check` in `.dotagents.json`. Put the failing tests and lint into the Issue's scope |
+| A premise stating "holds for every target" or "does not fail when removed" | Try it on every target. Apply the deletion or replacement mechanically in a temporary worktree, and run the target repo's check commands. Find the commands in the target repo's `AGENTS.md` and the scripts of its `package.json`. Put the failing tests and lint into the Issue's scope |
 | A requirement to delete or change a file, comment, or name | Search `rules/`, `skills/`, `docs/`, `agents/`, and the tests for text that refers to what is deleted. Put text that would lose its referent into the Issue's scope |

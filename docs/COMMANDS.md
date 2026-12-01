@@ -24,11 +24,11 @@ A change with no Issue is published up to a draft PR by `/sweep`, `/dr`, or `/ou
 
 ## /implement
 
-`/implement <Issue number>` runs the checks before launch and calls `skills/implement/scripts/launch.ts`. The target repository's root needs a `.dotagents.json` carrying `repository`, `remote`, `baseBranch`, `setup`, `check`, `ciChecks`, and `capture`.
+`/implement <Issue number>` runs the checks before launch and calls `skills/implement/scripts/launch.ts`. The target repository needs no config file for `launch.ts`. `launch.ts` derives the repository from the URL of the remote `origin`, and uses the default branch gh returns as the base.
 
 | Phase     | Content                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------ |
-| Target    | Read `.dotagents.json` and the Issue, and confirm what the run targets                     |
+| Target    | Read the Issue and the target repo's remote, and confirm what the run targets                     |
 | Prepare   | Cut an isolated worktree, check out submodules, and install dependencies from the lockfile |
 | Implement | One implementation pass                                                                    |
 | Verify    | Capture, independent review, and repair, repeated until the review is accepted             |
