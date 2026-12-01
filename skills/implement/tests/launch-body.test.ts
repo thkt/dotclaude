@@ -145,8 +145,12 @@ function acceptedAfterRepair(roundOne: Record<string, Step> = REJECTED): Fixture
   return f;
 }
 
-test("body lists the required findings in the order their keys first appear, with the side that reported each and the independent review's state and reason", () => {
+test("body lists the required findings in the order their keys first appear, with the original side and the first matching judgment in the latest independent review", () => {
   const f = acceptedAfterRepair();
+  rewriteLastIndependent(f, (independent) => ({
+    ...independent,
+    previous: [...(independent.previous as unknown[]), { key: "1-self-1", state: "open", reason: "later duplicate" }],
+  }));
   assert.equal(
     bodyText(f),
     expectedBody({

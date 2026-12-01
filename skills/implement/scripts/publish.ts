@@ -320,10 +320,10 @@ export const published = ({ worktree }: WorktreeCall): Result => {
   if ("reason" in facts) return stop(facts);
   const found = publishedPullOf(worktree, facts);
   if ("reason" in found) return stop(found);
-  return publishedOutput("published", facts, recordPublication(facts, found.pull, found.body));
+  return recordPublication("published", facts, found.pull, found.body);
 };
 
-const recordPublication = (facts: PublishFacts, pull: Record<string, unknown>, publicBody: string) => {
+const recordPublication = (action: "publish" | "published", facts: PublishFacts, pull: Record<string, unknown>, publicBody: string) => {
   const { launchPath, stored } = facts.prepared;
   const record = {
     number: pull.number,
@@ -336,19 +336,17 @@ const recordPublication = (facts: PublishFacts, pull: Record<string, unknown>, p
     at: new Date().toISOString(),
   };
   writeLaunch(launchPath, { ...stored, publications: [...listOf(stored, "publications"), record] });
-  return record;
+  return {
+    action,
+    ok: true,
+    ...publishFields(facts, record.commit),
+    number: record.number,
+    url: record.url,
+    body_digest: record.body_digest,
+    at: record.at,
+    launch_file: launchPath,
+  };
 };
-
-const publishedOutput = (action: string, facts: PublishFacts, record: ReturnType<typeof recordPublication>): Result => ({
-  action,
-  ok: true,
-  ...publishFields(facts, record.commit),
-  number: record.number,
-  url: record.url,
-  body_digest: record.body_digest,
-  at: record.at,
-  launch_file: facts.prepared.launchPath,
-});
 
 const PUBLISHED_INSTEAD = "If this launch opened the pull request, call launch.ts published.";
 const PUBLISHED_AFTER_FIX = "After fixing it on GitHub, call launch.ts published.";
@@ -461,8 +459,8 @@ export const publish = ({ worktree }: WorktreeCall): Result => {
 
   const confirmed = publishedPullOf(worktree, facts, commit);
   if ("reason" in confirmed) return stop(withSentence(confirmed, PUBLISHED_AFTER_FIX));
-  const record = recordPublication(facts, confirmed.pull, confirmed.body);
-  return { ...publishedOutput("publish", facts, record), pushed, created: shared.created, attached: shared.attached };
+  const result = recordPublication("publish", facts, confirmed.pull, confirmed.body);
+  return { ...result, pushed, created: shared.created, attached: shared.attached };
 };
 
 const BODY_FILE = "pr-body.md";
@@ -485,18 +483,6 @@ const publicTextOf =
 const repoRootOf = (worktree: string): string[] => {
   const common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], worktree);
   return common === null ? [] : [dirname(common)];
-};
-
-interface BodyConfig {
-  ciChecks: string[];
-}
-
-const bodyConfigOf = (worktree: string, base: string): BodyConfig | Problem => {
-  const config = baseConfigOf(worktree, base);
-  const ciChecks = config?.ciChecks;
-  if (config !== null && isUniqueNames(ciChecks) && ciChecks.length > 0) return { ciChecks };
-  const detail = `The base commit ${base} of ${worktree} has no .dotagents.json with ciChecks.`;
-  return { reason: "no-config", detail };
 };
 
 interface BodyDocument {
@@ -524,32 +510,25 @@ const bodyFieldsOf = (worktree: string, stored: Record<string, unknown>): BodyFi
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
-interface RequiredFirst {
-  side: unknown;
-  problem: string;
-}
-
 const requiredLines = (stored: Record<string, unknown>, publicText: (value: string) => string): string[] => {
-  const reviews = listOf(stored, "reviews").map((entry) => objectOf(entry) ?? {});
-  const firsts = new Map<string, RequiredFirst>();
-  for (const record of reviews) {
-    for (const entry of Array.isArray(record.required) ? record.required : []) {
-      const { key, side, problem } = objectOf(entry) ?? {};
-      if (typeof key === "string" && !firsts.has(key)) firsts.set(key, { side, problem: textOf(problem) });
+  const firsts = new Map<string, Record<string, unknown>>();
+  const judgments = new Map<string, Record<string, unknown>>();
+  for (const review of listOf(stored, "reviews")) {
+    const record = objectOf(review) ?? {};
+    for (const entry of listOf(record, "required")) {
+      const finding = objectOf(entry);
+      if (typeof finding?.key === "string" && !firsts.has(finding.key)) firsts.set(finding.key, finding);
+    }
+    const previous = listOf(objectOf(record.independent) ?? {}, "previous");
+    for (let i = previous.length - 1; i >= 0; i--) {
+      const judgment = objectOf(previous[i]);
+      if (typeof judgment?.key === "string") judgments.set(judgment.key, judgment);
     }
   }
-  const judgmentOf = (key: string): Record<string, unknown> | undefined =>
-    reviews
-      .map((record) => {
-        const previous = objectOf(record.independent)?.previous;
-        return (Array.isArray(previous) ? previous : []).map((judgment) => objectOf(judgment)).find((judgment) => judgment?.key === key);
-      })
-      .filter((judgment): judgment is Record<string, unknown> => judgment !== undefined && judgment !== null)
-      .at(-1);
   return [...firsts].map(([key, { side, problem }]) => {
-    const judgment = judgmentOf(key);
+    const judgment = judgments.get(key);
     const state = judgment === undefined ? "unjudged" : String(judgment.state);
-    const reason = judgment !== undefined && nonEmpty(judgment.reason) ? judgment.reason : problem;
+    const reason = judgment !== undefined && nonEmpty(judgment.reason) ? judgment.reason : textOf(problem);
     return `- reported by ${String(side)} / ${state}: ${publicText(reason)}`;
   });
 };
@@ -562,17 +541,6 @@ const concernLines = (findings: unknown[], publicText: (value: string) => string
       ({ condition, problem, action }) =>
         `- concern: ${publicText(textOf(condition))} Problem: ${publicText(textOf(problem))} Suggested action: ${publicText(textOf(action))}`,
     );
-
-interface BodyInput {
-  issue: number;
-  repository: string;
-  commit: string;
-  config: BodyConfig;
-  fields: BodyFields;
-  findingLines: string[];
-  publicText: (value: string) => string;
-  media: string[];
-}
 
 const documentLink = (repository: string, commit: string, path: string): string =>
   `https://github.com/${repository}/blob/${commit}/${path.split("/").map(encodeURIComponent).join("/")}`;
@@ -588,8 +556,38 @@ const mediaSteps = (media: string[]): string[] =>
         "- Assigned AI: on the PR page, confirm that each media displays or plays and matches its path (rendered_media_check).",
       ];
 
-const bodyOf = ({ issue, repository, commit, config, fields, findingLines, publicText, media }: BodyInput): string =>
-  `${[
+const MEDIA_FILE = /\.(png|jpe?g|webp|mp4|webm)$/i;
+const MEDIA_PATH = /^[A-Za-z0-9._/-]+$/;
+
+const mediaOf = (worktree: string, base: string, commit: string): string[] => {
+  const config = captureConfigOf(worktree, base);
+  if (config === null || "reason" in config) return [];
+  const dir = config.destination.replace(/\/+$/, "");
+  const diff = runQuiet("git", ["diff", "--name-only", "-z", "--no-renames", "--diff-filter=AM", base, commit, "--", dir], worktree);
+  if (diff.status !== 0) return [];
+  return diff.stdout.split("\0").filter((path) => path.startsWith(`${dir}/`) && MEDIA_FILE.test(path));
+};
+
+const bodyTextOf = (worktree: string, facts: PublishFacts, mediaAt = "HEAD"): { text: string; media: string[] } | Problem => {
+  const { stored, launch } = facts.prepared;
+  const { issue, repository, base } = launch;
+  const ciChecks = baseConfigOf(worktree, base)?.ciChecks;
+  if (!isUniqueNames(ciChecks) || ciChecks.length === 0) {
+    const detail = `The base commit ${base} of ${worktree} has no .dotagents.json with ciChecks.`;
+    return { reason: "no-config", detail };
+  }
+  const fields = bodyFieldsOf(worktree, stored);
+  if ("reason" in fields) return fields;
+  const media = mediaOf(worktree, launch.base, mediaAt);
+  const unsupported = media.find((path) => !MEDIA_PATH.test(path));
+  if (unsupported !== undefined) {
+    const detail = `The media path ${JSON.stringify(unsupported)} has a character that launch.ts does not write into a pull request body.`;
+    return { reason: "media-path-unsupported", detail };
+  }
+  const publicText = publicTextOf([worktree, ...repoRootOf(worktree)]);
+  const findingLines = [...requiredLines(stored, publicText), ...concernLines(fields.findings, publicText)];
+  const commit = String(facts.head);
+  const text = `${[
     `Closes #${issue}`,
     "## Changes and rationale",
     publicText(fields.assessments.code),
@@ -608,40 +606,12 @@ const bodyOf = ({ issue, repository, commit, config, fields, findingLines, publi
     ...mediaSection(media),
     "## Remaining work and owners",
     `When this body was written, the draft publication, CI, the ${media.length === 0 ? "body check" : "body and media checks"}, the switch to ready, and human approval were not complete.`,
-    `- Assigned AI: publish this PR as a draft and confirm that CI on the same head (${config.ciChecks.join(", ")}) registers and succeeds.`,
+    `- Assigned AI: publish this PR as a draft and confirm that CI on the same head (${ciChecks.join(", ")}) registers and succeeds.`,
     ...mediaSteps(media),
     ...fields.handoff.map((step) => `- ${publicText(step)}`),
     `- Assigned AI: compare the latest public body with the Issue, the target commit, the accepted review, and the verification results (published_body_check). After confirming ${media.length === 0 ? "the body and CI" : "the body, the media, and CI"} on the same head, recheck, switch to ready, and read it back (mark_ready). Keep the draft while anything is unconfirmed.`,
     "- Human: decide any change to requirements or permissions, and decide review, approval, and merge.",
   ].join("\n\n")}\n`;
-
-const MEDIA_FILE = /\.(png|jpe?g|webp|mp4|webm)$/i;
-const MEDIA_PATH = /^[A-Za-z0-9._/-]+$/;
-
-const mediaOf = (worktree: string, base: string, commit: string): string[] => {
-  const config = captureConfigOf(worktree, base);
-  if (config === null || "reason" in config) return [];
-  const dir = config.destination.replace(/\/+$/, "");
-  const diff = runQuiet("git", ["diff", "--name-only", "-z", "--no-renames", "--diff-filter=AM", base, commit, "--", dir], worktree);
-  if (diff.status !== 0) return [];
-  return diff.stdout.split("\0").filter((path) => path.startsWith(`${dir}/`) && MEDIA_FILE.test(path));
-};
-
-const bodyTextOf = (worktree: string, facts: PublishFacts, mediaAt = "HEAD"): { text: string; media: string[] } | Problem => {
-  const { stored, launch } = facts.prepared;
-  const config = bodyConfigOf(worktree, launch.base);
-  if ("reason" in config) return config;
-  const fields = bodyFieldsOf(worktree, stored);
-  if ("reason" in fields) return fields;
-  const media = mediaOf(worktree, launch.base, mediaAt);
-  const unsupported = media.find((path) => !MEDIA_PATH.test(path));
-  if (unsupported !== undefined) {
-    const detail = `The media path ${JSON.stringify(unsupported)} has a character that launch.ts does not write into a pull request body.`;
-    return { reason: "media-path-unsupported", detail };
-  }
-  const publicText = publicTextOf([worktree, ...repoRootOf(worktree)]);
-  const findingLines = [...requiredLines(stored, publicText), ...concernLines(fields.findings, publicText)];
-  const text = bodyOf({ issue: launch.issue, repository: launch.repository, commit: String(facts.head), config, fields, findingLines, publicText, media });
   return { text, media };
 };
 
