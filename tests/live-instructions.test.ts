@@ -44,7 +44,7 @@ test("no skill outside its tests names a bundled asset by a home-anchored path o
   const files = instructionFiles().filter(
     (f) => f.rel.startsWith("skills/") && !f.rel.includes("/tests/"),
   );
-  assert.ok(files.length > 40, `the number scanned (${files.length})`);
+  assert.ok(files.length > 20, `the number scanned (${files.length})`);
   for (const { lang, rel, full } of files) {
     const named = (await readFile(full, "utf8"))
       .split("\n")

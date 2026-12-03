@@ -121,6 +121,9 @@ plugins/*
 skills/synced/
 # Claude Code が削除した skill の置き場。追跡すると root から走るテストがここを歩く
 skills/.trash/
+# thkt の手元で thkt/tack の skill を指す symlink。正本は tack にある
+/skills/scoping
+/skills/implement
 
 # Local state
 BACKLOG.md

@@ -13,9 +13,6 @@ const CLI_SCRIPTS = [
   "skills/dr/scripts/validate-dr.ts",
   "skills/dr/scripts/update-index.ts",
   "skills/outcome/scripts/validate-outcome.ts",
-  "skills/scoping/scripts/find-prior-research.ts",
-  "skills/scoping/scripts/verify-issue.ts",
-  "skills/implement/scripts/launch.ts",
 ];
 
 const CLI_SHEBANG = "#!/usr/bin/env bun";

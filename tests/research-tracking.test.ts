@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = join(HERE, "..", "..", "..");
+const REPO_ROOT = join(HERE, "..");
 
 function checkIgnore(path: string): number | null {
   return spawnSync("git", ["-C", REPO_ROOT, "check-ignore", path], { encoding: "utf8" }).status;

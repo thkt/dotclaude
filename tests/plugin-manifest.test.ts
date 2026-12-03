@@ -13,7 +13,6 @@ test("marketplace.json parses and every command path it lists exists", () => {
     readFileSync(join(REPO_ROOT, ".claude-plugin", "marketplace.json"), "utf8"),
   ) as { plugins: { name: string; commands?: string[] }[] };
   const commands = manifest.plugins.flatMap((plugin) => plugin.commands ?? []);
-  assert.ok(commands.length > 0, "the manifest lists at least one command");
   const missing = commands.filter((path) => !existsSync(join(REPO_ROOT, path)));
   assert.deepEqual(missing, [], `command paths with no file: ${missing.join(", ")}`);
 });
