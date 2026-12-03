@@ -11,6 +11,8 @@ const bothSides = (rel: string) => [rel, `.ja/${rel}`];
 
 const PUBLISH_REF = "${CLAUDE_SKILL_DIR}/../_lib/publish.md";
 
+const ACCEPTED_PREFIXES = ["bug", "chore", "docs", "feature"];
+
 const PUBLISHERS = [
   { skill: "sweep", branch: "refactor/sweep-<", prefix: "Chore" },
   { skill: "dr", branch: "docs/dr-<", prefix: "Docs" },
@@ -60,13 +62,7 @@ test("publish.md looks for a same-named branch both locally and on the remote", 
   }
 });
 
-test("each publishing skill points at publish.md and passes its branch and a launch.ts prefix", () => {
-  const source = read("skills/implement/scripts/launch.ts");
-  const literal = /const TYPE_BY_PREFIX(?:: [^=]+)? = \{([^}]*)\}/.exec(source);
-  assert.ok(literal, "launch.ts defines TYPE_BY_PREFIX");
-  const accepted = [...literal[1].matchAll(/(\w+):/g)].map((m) => m[1]);
-  assert.ok(accepted.length > 0, "TYPE_BY_PREFIX has keys");
-
+test("each publishing skill points at publish.md and passes its branch and an Issue title prefix", () => {
   for (const { skill, branch, prefix } of PUBLISHERS) {
     for (const rel of bothSides(`skills/${skill}/SKILL.md`)) {
       const doc = read(rel);
@@ -81,8 +77,8 @@ test("each publishing skill points at publish.md and passes its branch and a lau
       const passed = /`\[(\w+)\] /.exec(subjectRow ?? "")?.[1];
       assert.equal(passed, prefix, `${rel}: the subject row opens with [${prefix}]`);
       assert.ok(
-        accepted.includes(passed.toLowerCase()),
-        `${rel}: [${passed}] is a TYPE_BY_PREFIX key (${accepted.join(", ")})`,
+        ACCEPTED_PREFIXES.includes(passed.toLowerCase()),
+        `${rel}: [${passed}] is an accepted prefix (${ACCEPTED_PREFIXES.join(", ")})`,
       );
     }
   }

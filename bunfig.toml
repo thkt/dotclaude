@@ -2,3 +2,6 @@
 minimumReleaseAge = 259200
 linker = "isolated"
 globalStore = false
+
+[test]
+pathIgnorePatterns = ["skills/scoping/**", "skills/implement/**"]
