@@ -30,7 +30,7 @@ Effective prompting techniques for Claude Code.
 
 ## Workflow
 
-| Technique                                               | Effect                          |
-| ------------------------------------------------------- | ------------------------------- |
-| `/scoping` → review with separate Claude session        | Improve Issue quality           |
-| Switch to `/scoping` the moment something goes sideways | Avoid wasting time on bad paths |
+| Technique                                                      | Effect                          |
+| -------------------------------------------------------------- | ------------------------------- |
+| tack's `/scoping` → review with separate Claude session        | Improve Issue quality           |
+| Switch to tack's `/scoping` the moment something goes sideways | Avoid wasting time on bad paths |

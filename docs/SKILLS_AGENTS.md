@@ -24,9 +24,7 @@ graph LR
 
 ## Skills vs Agents
 
-`dr` creates a DR file and index through Write/Edit, and `implement` calls
-`launch.ts`. Skill state and output therefore depend on the permitted tools and
-procedure.
+`dr` creates a DR file and index through Write/Edit. Skill state and output therefore depend on the permitted tools and procedure.
 
 | Aspect         | Skills                         | Agents         |
 | -------------- | ------------------------------ | -------------- |
@@ -44,12 +42,12 @@ Skills are "knowledge modules" that provide domain-specific knowledge when AI ex
 
 ### Categories
 
-The User-invocable row lists all 5 current Skills.
+The table lists all 5 current Skills.
 
 | Category       | Skills                                         | Purpose                    |
 | -------------- | ---------------------------------------------- | -------------------------- |
 | CLI wrapper    | use-cli-recall, use-cli-scout                  | CLI tool integration       |
-| User-invocable | dr, implement, outcome, scoping, sweep         | Slash command entry points |
+| User-invocable | dr, outcome, sweep                             | Slash command entry points |
 
 ### Loading Mechanism
 
@@ -136,6 +134,6 @@ Reason: each extra level adds files to read and makes the reference graph harder
 
 ## Related
 
-- [COMMANDS.md](./COMMANDS.md) - How the commands are implemented, and the development flow centered on `/scoping` → `/implement`
+- [COMMANDS.md](./COMMANDS.md) - How the commands are implemented
 - [SKILLS](../rules/conventions/SKILLS.md) - Skill definition format
 - [SUBAGENT](../rules/conventions/SUBAGENT.md) - Sub-agent definition format

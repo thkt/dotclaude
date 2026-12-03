@@ -63,13 +63,7 @@ install specific workflow sets:
 
 #### Available Plugins
 
-- **build**: Self-contained development workflow toolkit. Installing it clones
-  the whole repository once, so every skill and agent loads under the
-  build: namespace. Settle the requirements into an agreed Issue with /scoping,
-  then hand the Issue to /implement, which carries it through `launch.ts`
-  to implementation, verification, a draft PR, and CI confirmation.
-  Bundles the critic-design agent and /sweep,
-  /outcome, /dr.
+- **build**: Self-contained development workflow toolkit. Installing it clones the whole repository once, so every skill and agent loads under the build: namespace. It ships the `/sweep`, `/outcome`, and `/dr` skills and the critic-design agent. `/scoping` and `/implement` live in [thkt/tack](https://github.com/thkt/tack).
 
 ### Option 2: Manual Installation (Full Configuration)
 
@@ -154,8 +148,7 @@ On macOS with the sandbox enabled, running `gh` inside the sandbox requires `san
 
 `settings.json` wires not one binary in this family, so none of them runs
 automatically (DR-0121, DR-0122). The TypeScript hooks under `hooks/` are not
-wired either (DR-0123). CI and
-`launch.ts` carry the quality enforcement.
+wired either (DR-0123). CI and `launch.ts` in `thkt/tack` carry the quality enforcement.
 Installing them is optional, and the table below
 records what each one carried.
 
@@ -180,8 +173,8 @@ Some commands use external CLI tools for data source integration.
 
 | Tool        | Required By                           | Purpose                                                      | Install                            |
 | ----------- | ------------------------------------- | ------------------------------------------------------------ | ---------------------------------- |
-| `gh`        | `/scoping`, `/implement`              | GitHub API access                                            | `brew install gh && gh auth login` |
-| `scout`     | `/scoping`, use-cli-scout skill       | Web search, page fetch, GitHub repo exploration, Slack fetch | `brew install thkt/tap/scout`      |
+| `gh`        | `/sweep`, `/dr`, `/outcome`           | GitHub API access                                            | `brew install gh && gh auth login` |
+| `scout`     | use-cli-scout skill                   | Web search, page fetch, GitHub repo exploration, Slack fetch | `brew install thkt/tap/scout`      |
 
 **Slack reading**: `scout fetch <slack-url>` reads any Slack message/thread URL
 directly. No additional setup needed if scout is configured.
@@ -195,17 +188,7 @@ See the complete command reference:
 
 ## 🔄 Standard Workflows
 
-### Feature Development
-
-```txt
-/scoping → /implement
-```
-
-### Bug Investigation & Fix
-
-```txt
-/scoping → /implement
-```
+The `/scoping` → `/implement` flow for features and bug fixes lives in [thkt/tack](https://github.com/thkt/tack).
 
 ## 🌏 Language Support
 

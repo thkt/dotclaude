@@ -4,7 +4,7 @@ Both directions of a mapping between awslabs/aidlc-workflows v2's stages and thi
 
 Measured at upstream `v2` branch `840ba653` (2026-08-22). The stages directory moved four times in the two weeks before that, so check the sha when reading.
 
-DR-0128, DR-0129, and DR-0130 later removed most of the local units this mapping named. The tables keep only the units that remain, so a stage whose only counterpart was removed reads unmatched. `/scoping`, `/implement`, and `/sweep` are not mapped against the stages.
+DR-0128, DR-0129, and DR-0130 later removed most of the local units this mapping named. The tables keep only the units that remain, so a stage whose only counterpart was removed reads unmatched. `/sweep` is not mapped against the stages.
 
 ## Source
 
@@ -45,7 +45,7 @@ That every one of the 7 OPERATION stages is unmatched was checked by sweeping `w
 | --- | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1 | workspace-scaffold       | unmatched | -                                                                                                                                     |
 | 0.2 | workspace-detection      | unmatched | -                                                                                                                                     |
-| 0.3 | state-init               | unmatched | `skills/implement/scripts/launch.ts` holds per-Issue state in `launch.json`, but that is plumbing rather than a stage                                        |
+| 0.3 | state-init               | unmatched | -                                                                                                                                     |
 | 1.1 | intent-capture           | partial   | `/outcome`'s Outcome state fills intent-statement. No stakeholder-map                                                                 |
 | 1.2 | market-research          | unmatched | -                                                                                                                                     |
 | 1.3 | feasibility              | partial   | OUTCOME.md § Constraints is the constraint-register                                                                                   |

@@ -139,12 +139,7 @@ User-facing commands.
 
 #### Development Flow
 
-```mermaid
-flowchart LR
-    S["/scoping"] --> I["Agreed Issue"] --> M["/implement"] --> PR["draft PR"]
-```
-
-`/implement`'s phases live in [COMMANDS](./COMMANDS.md).
+The flow from an agreed Issue to a draft PR lives in [thkt/tack](https://github.com/thkt/tack).
 
 ## Underlying Philosophy
 
@@ -167,7 +162,7 @@ Refer to:
 
 | Document                            | Content                                                                             |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
-| [COMMANDS](./COMMANDS.md)           | How the commands are implemented, and the development flow centered on `/scoping` → `/implement` |
+| [COMMANDS](./COMMANDS.md)           | How the commands are implemented                                                    |
 | [SKILLS_AGENTS](./SKILLS_AGENTS.md) | Skill/agent mechanisms and usage                                                    |
 | [HOOKS](./HOOKS.md)                 | Hook system and Quality Pipeline                                                    |
 | [GLOSSARY](./GLOSSARY.md)           | Ubiquitous language dictionary                                                      |

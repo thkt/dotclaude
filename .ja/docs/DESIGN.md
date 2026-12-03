@@ -138,12 +138,7 @@ Contextual (SOLID / Law of Demeter / TIDYINGS ほか)
 
 #### 開発フロー
 
-```mermaid
-flowchart LR
-    S["/scoping"] --> I["Agreed Issue"] --> M["/implement"] --> PR["draft PR"]
-```
-
-`/implement` の phase は[COMMANDS](./COMMANDS.md)が持つ。
+合意した Issue から draft PR までの流れは[thkt/tack](https://github.com/thkt/tack)にある。
 
 ## 根底の哲学
 
@@ -164,7 +159,7 @@ flowchart LR
 
 | ドキュメント                        | 内容                                                                         |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
-| [COMMANDS](./COMMANDS.md)           | コマンドの実装と、`/scoping` → `/implement` を中心とした開発フロー         |
+| [COMMANDS](./COMMANDS.md)           | コマンドの実装                                                               |
 | [SKILLS_AGENTS](./SKILLS_AGENTS.md) | Skill/agent の仕組みと利用                                                   |
 | [HOOKS](./HOOKS.md)                 | Hook システムと Quality Pipeline                                             |
 | [GLOSSARY](./GLOSSARY.md)           | ユビキタス言語辞書                                                           |

@@ -24,7 +24,7 @@ graph LR
 
 ## Skills と Agents
 
-`dr` は DR file と index を Write/Edit で生成し、`implement` は `launch.ts` を呼ぶ。そのため Skill の状態と出力は許可ツールと手順に依存する。
+`dr` は DR file と index を Write/Edit で生成する。そのため Skill の状態と出力は許可ツールと手順に依存する。
 
 | 観点         | Skills                              | Agents           |
 | ------------ | ----------------------------------- | ---------------- |
@@ -42,12 +42,12 @@ Skills は「ナレッジモジュール」。AI がタスク実行時にドメ�
 
 ### カテゴリ
 
-User-invocable Skills は下表の 5 件。
+現在の Skills 5 件を下表に並べる。
 
 | カテゴリ       | Skills                                         | 用途                     |
 | -------------- | ---------------------------------------------- | ------------------------ |
 | CLI ラッパー   | use-cli-recall, use-cli-scout                  | CLI ツール統合           |
-| User-invocable | dr, implement, outcome, scoping, sweep         | スラッシュコマンドの入口 |
+| User-invocable | dr, outcome, sweep                             | スラッシュコマンドの入口 |
 
 ### ロード機構
 
@@ -133,6 +133,6 @@ SKILL.md → reference.md (1 階層のみ)
 
 ## 関連
 
-- [COMMANDS.md](./COMMANDS.md). コマンドの実装と、`/scoping` → `/implement` 中心の開発フロー
+- [COMMANDS.md](./COMMANDS.md). コマンドの実装
 - [SKILLS](../rules/conventions/SKILLS.md). Skill 定義書式
 - [SUBAGENT](../rules/conventions/SUBAGENT.md). サブエージェント定義書式

@@ -26,6 +26,7 @@
     {"path": "tests/prose-language.test.ts", "reason": "中心のテストが、.ja の外の *.test.{js,ts} 全体のテスト名が日本語でないことを走査する。名前の抽出のテストは対照である"},
     {"path": "tests/python-invocation-sweep.test.ts", "reason": "唯一のテストが、plugins/ の外の追跡ファイル全体から python3 の呼び出しを探す。repo 全体の整合を確かめる"},
     {"path": "tests/skill-h1.test.ts", "reason": "2 つのテストが、skills/*/SKILL.md と .ja の写し全体の H1 の決まりを走査する。skill 全体の整合を確かめる"},
+    {"path": "tests/skills-agents-categories.test.ts", "reason": "中心のテストが、skills/*/SKILL.md 全体の user-invocable の印と、docs/SKILLS_AGENTS.md と .ja の写しの User-invocable の行を照合する。文書と tree の整合を確かめる。SKILL.md の無いディレクトリを外すテストは、走査の対照である"},
     {"path": "tests/table-paragraph.test.ts", "reason": "中心のテストが、agents、rules、skills、docs と .ja の写しの Markdown 全体から、表の後ろの段落を探す。ほかのテストは走査の届く範囲と分類器を確かめる対照である"}
   ],
   "ignoredChanges": ["**/*.md", ".ja/**", "docs/**"],
