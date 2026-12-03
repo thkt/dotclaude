@@ -1,48 +1,22 @@
 # Commands
 
-コマンドの実装と、`/scoping` → `/implement` を中心とした開発フロー。
+dotclaude が配る `/sweep`、`/dr`、`/outcome` の 3 つのコマンドの実装。
 
 📌 [English version](../../docs/COMMANDS.md)
 
-## 開発フロー全体
+## コマンドの流れ
 
-要求と完了条件は人間が `/scoping` で対話して Issue に合意し、実装は `/implement` が呼ぶ `launch.ts` が headless で draft PR まで進める。機能追加とバグ修正は同じ経路を通る。
-
-```mermaid
-flowchart LR
-    subgraph Agree["合意 (対話)"]
-        S["/scoping"] --> I["合意済み Issue"]
-    end
-    subgraph Build["実装 (headless)"]
-        M["/implement"] --> W["launch.ts"]
-    end
-    I --> M
-    W --> PR["draft PR"]
-```
-
-Issue を経ない変更は `/sweep`、`/dr`、`/outcome` が自分で draft PR まで公開する。
-
-## /implement
-
-`/implement <Issue 番号>` が起動前に確認し、`skills/implement/scripts/launch.ts` を呼ぶ。対象 repo に、`launch.ts` のための設定ファイルは要らない。`launch.ts` は、remote `origin` の URL から repository を求め、gh が返す default branch を base にする。
-
-| Phase     | 内容                                                                                |
-| --------- | ----------------------------------------------------------------------------------- |
-| Target    | Issue と対象 repo の remote を読み、実行の対象を確かめる                             |
-| Prepare   | 隔離 worktree を用意し、submodule を取り出し、lockfile から依存を入れる             |
-| Implement | 1 回の実装パス                                                                      |
-| Verify    | capture、独立レビュー、修正を、レビューが受け入れられるまで繰り返す                 |
-| Ship      | `/implement` が 1 回コミットし、`launch.ts` が push し、draft PR を開く             |
-| CI        | 同じ head で CI を待つ。ready への切り替えは `/implement` skill と人間が受け持つ    |
+Issue を経ない変更は `/sweep`、`/dr`、`/outcome` が自分で draft PR まで公開する。`/scoping` → `/implement` の流れは[thkt/tack](https://github.com/thkt/tack)にある。
 
 ## Command → 実装マッピング
 
-skill は SKILL.md の手順を会話の文脈で実行する。`/implement` は、ループとゲートを持つ処理を `launch.ts` に置き、LLM の裁量で飛ばせない形にする。
+skill は SKILL.md の手順を会話の文脈で実行する。
 
-| コマンド     | 実装                        | 形態                                |
-| ------------ | --------------------------- | ----------------------------------- |
-| `/scoping`   | `skills/scoping/SKILL.md`   | skill (合意した範囲を Issue にする) |
-| `/implement` | `skills/implement/SKILL.md` | skill (`launch.ts` を呼ぶ)          |
+| コマンド   | 実装                      | 形態                                                |
+| ---------- | ------------------------- | --------------------------------------------------- |
+| `/sweep`   | `skills/sweep/SKILL.md`   | skill (1 つの観点で全体を点検し、確かなものを直す)  |
+| `/dr`      | `skills/dr/SKILL.md`      | skill (MADR v4 形式の Decision Record を作る)       |
+| `/outcome` | `skills/outcome/SKILL.md` | skill (`.claude/OUTCOME.md` を対話で作り、更新する) |
 
 ## 関連
 

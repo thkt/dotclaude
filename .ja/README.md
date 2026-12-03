@@ -60,7 +60,7 @@ Claude AI のためのカスタムコマンド、開発原則、ワークフロ�
 
 #### 利用可能なプラグイン
 
-- build: 自己完結の開発ワークフロー一式。install 時にリポジトリ全体を一度 clone し、全 skill/agent を build: namespace でロードする。`/scoping` で要求を整理して Issue に合意し、その Issue を `/implement` に渡す。`/implement` は `launch.ts` で実装から検証を経て draft PR と CI 確認まで進める。同梱対象は critic-design エージェント。`/sweep` `/outcome` `/dr` の 3 skill も含む。
+- build: 自己完結の開発ワークフロー一式。install 時にリポジトリ全体を一度 clone し、全 skill/agent を build: namespace でロードする。`/sweep`、`/outcome`、`/dr` の 3 skill と critic-design エージェントを配る。`/scoping` と `/implement` は[thkt/tack](https://github.com/thkt/tack)にある。
 
 ### Option 2: 手動インストール (フル設定)
 
@@ -138,7 +138,7 @@ macOS で sandbox を有効にしている場合、sandbox 内で `gh` を実行
 
 ### Hook ツール (推奨)
 
-このファミリーのバイナリは 1 つも `settings.json` に配線されておらず、自動実行されない (DR-0121, DR-0122)。`hooks/` 配下の TypeScript hook も配線していない (DR-0123)。品質保証は CI と `launch.ts` が持つ。インストールは任意で、下表はどのバイナリが何を担っていたかの記録である。
+このファミリーのバイナリは 1 つも `settings.json` に配線されておらず、自動実行されない (DR-0121, DR-0122)。`hooks/` 配下の TypeScript hook も配線していない (DR-0123)。品質保証は CI と `thkt/tack` の `launch.ts` が持つ。インストールは任意で、下表はどのバイナリが何を担っていたかの記録である。
 
 ```bash
 brew tap thkt/tap
@@ -161,8 +161,8 @@ brew tap thkt/tap
 
 | ツール      | 利用コマンド                          | 用途                                                              | インストール                       |
 | ----------- | ------------------------------------- | ----------------------------------------------------------------- | ---------------------------------- |
-| `gh`        | `/scoping`, `/implement`              | GitHub API アクセス                                               | `brew install gh && gh auth login` |
-| `scout`     | `/scoping`, use-cli-scout skill       | Web 検索、ページ取得、GitHub リポジトリ探索、Slack メッセージ取得 | `brew install thkt/tap/scout`      |
+| `gh`        | `/sweep`, `/dr`, `/outcome`           | GitHub API アクセス                                               | `brew install gh && gh auth login` |
+| `scout`     | use-cli-scout skill                   | Web 検索、ページ取得、GitHub リポジトリ探索、Slack メッセージ取得 | `brew install thkt/tap/scout`      |
 
 Slack 読み込み: `scout fetch <slack-url>` で任意の Slack メッセージ/スレッド URL を直接読み込む。scout が設定済みなら追加設定は不要。
 
@@ -175,17 +175,7 @@ Slack 読み込み: `scout fetch <slack-url>` で任意の Slack メッセージ
 
 ## 🔄 標準ワークフロー
 
-### 機能開発
-
-```txt
-/scoping → /implement
-```
-
-### バグ調査と修正
-
-```txt
-/scoping → /implement
-```
+機能開発とバグ修正の `/scoping` → `/implement` の流れは[thkt/tack](https://github.com/thkt/tack)にある。
 
 ## 🌏 言語サポート
 

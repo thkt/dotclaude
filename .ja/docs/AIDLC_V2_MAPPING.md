@@ -4,7 +4,7 @@ awslabs/aidlc-workflows v2 の stage と、このハーネスの skill を両方
 
 計測時点は upstream の `v2` ブランチ `840ba653` (2026-08-22)。stage ディレクトリはこの 2 週間で 4 回動いたので、読むときは sha を確認する。
 
-この対応表が名指した手元の単位の多くは、その後 DR-0128、DR-0129、DR-0130 で消えた。表には今も残る単位だけを置く。そのため、相当が消えただけの stage は unmatched になる。`/scoping`、`/implement`、`/sweep` は stage と突き合わせていない。
+この対応表が名指した手元の単位の多くは、その後 DR-0128、DR-0129、DR-0130 で消えた。表には今も残る単位だけを置く。そのため、相当が消えただけの stage は unmatched になる。`/sweep` は stage と突き合わせていない。
 
 ## 出典
 
@@ -45,7 +45,7 @@ OPERATION phase の 7 stage が全て unmatched であることは、`deploy|obs
 | --- | ------------------------ | --------- | ----------------------------------------------------------------------------------------------------- |
 | 0.1 | workspace-scaffold       | unmatched | -                                                                                                     |
 | 0.2 | workspace-detection      | unmatched | -                                                                                                     |
-| 0.3 | state-init               | unmatched | `skills/implement/scripts/launch.ts` が Issue ごとの状態を `launch.json` に持つが、これは配管であって stage ではない         |
+| 0.3 | state-init               | unmatched | -                                                                                                     |
 | 1.1 | intent-capture           | partial   | `/outcome` の Outcome state が intent-statement を埋める。stakeholder-map は無い                      |
 | 1.2 | market-research          | unmatched | -                                                                                                     |
 | 1.3 | feasibility              | partial   | constraint-register は OUTCOME.md § Constraints                                                       |

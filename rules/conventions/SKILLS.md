@@ -24,7 +24,7 @@ The H1 tells a reader which kind of skill they opened: one a person types, or a 
 
 | user-invocable | H1                   | Example                              |
 | -------------- | -------------------- | ------------------------------------ |
-| true (default) | Opens with `/<name>` | `# /scoping - Settling requirements and implementation scope` |
+| true (default) | Opens with `/<name>` | `# /dr - Decision Record Creation`   |
 | false          | The skill's own name | `# use-cli-scout`                    |
 
 ## Directory structure

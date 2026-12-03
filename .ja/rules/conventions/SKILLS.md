@@ -24,7 +24,7 @@ paths:
 
 | user-invocable | H1                 | 例                                   |
 | -------------- | ------------------ | ------------------------------------ |
-| true (既定)    | `/<name>` で始める | `# /scoping - 要求と実装範囲の整理` |
+| true (既定)    | `/<name>` で始める | `# /dr - Decision Record 作成`       |
 | false          | skill 名そのもの   | `# use-cli-scout`                    |
 
 ## ディレクトリ構造
