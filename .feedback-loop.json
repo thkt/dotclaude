@@ -15,6 +15,7 @@
   "assurance": [
     {"path": "hooks/_lib/tests/bun-runtime.test.ts", "reason": "唯一のテストが、darwin の host に /opt/homebrew/bin/bun があることを確かめる。repo のコードの振る舞いではなく、実行環境の前提を確かめる"},
     {"path": "hooks/_lib/tests/hooks-toolchain.test.ts", "reason": "2 つのテストが、package.json の test script が ./hooks を含むことと、tsc と oxlint のファイル一覧が git ls-files の hooks/*.ts をすべて含むことを確かめる。repo 全体の道具の設定の整合を確かめる"},
+    {"path": "hooks/_lib/tests/temp-cleanup.test.ts", "reason": "1 つのテストが hooks/ の下のテストファイル全体を 1 回の bun test で直列に走らせ、専用の TMPDIR に項目が残らないことを確かめる。もう 1 つが hooks/ の下の tests にある mkdtemp を呼ぶファイル全体を走査する。repo 全体のテストの後片付けの整合を確かめる"},
     {"path": "hooks/_lib/tests/shebang-ts.test.ts", "reason": "4 つのテストが、git ls-files -s で hooks/ の追跡ファイル全体を走査し、shebang と実行権限の整合を確かめる。hooks/_lib/tests/fixtures/shebang/ の fixture は shebang-scope.test.ts と共有するが、このファイルでは走査が空振りしないことを示す対照として使うだけで、混在ではない"},
     {"path": "skills/_lib/tests/script-modes.test.ts", "reason": "唯一のテストが、skills/*/scripts/*.ts の git の mode と、CLI の shebang を走査する。repo 全体のファイルの mode の整合を確かめ、script の振る舞いは実行しない"},
     {"path": "tests/doc-test-names.test.ts", "reason": "README.md と docs/ 直下の Markdown が名前を挙げるテストファイルを、追跡ファイル全体の名前と照合する。文書と tree の整合を確かめる。抽出器のテストは走査が空振りしないことを示す対照である"},

@@ -1,17 +1,18 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { denyReason, run } from "../../_lib/tests/_hook-harness.ts";
+import { denyReason, run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "npm_install_guard.ts");
 
 function makeDir(prefix: string): string {
-  return mkdtempSync(path.join(tmpdir(), prefix));
+  return tempDir(prefix);
 }
 
 function writeNpmrc(directory: string, contents: string): void {

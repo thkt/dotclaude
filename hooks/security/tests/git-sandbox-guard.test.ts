@@ -1,14 +1,21 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
-import { denyReason, fixtureRepo, run } from "../../_lib/tests/_hook-harness.ts";
+import { denyReason, fixtureRepo, run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "git_sandbox_guard.ts");
 
-const GUARDED = fixtureRepo("git-sandbox-guard-tests-");
+const GUARDED = fixtureRepo(mkdtempSync(path.join(tmpdir(), "git-sandbox-guard-tests-")));
+after(() => {
+  rmSync(GUARDED, { recursive: true, force: true });
+});
 
 function runHook(command: string): string {
   return run(
@@ -137,7 +144,7 @@ test("a call with the sandbox lifted passes, and an environment prefix picks the
   );
   assert.equal(denyReason(lifted), null, "a call the caller already unsandboxed must be allowed");
 
-  const outside = fixtureRepo("git-sandbox-guard-outside-");
+  const outside = fixtureRepo(tempDir("git-sandbox-guard-outside-"));
   const redirected = (command: string) =>
     denyReason(
       run(

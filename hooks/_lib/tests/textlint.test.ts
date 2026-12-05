@@ -1,11 +1,13 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fix, lint } from "../textlint.ts";
 import { installStub, withEnv } from "./_stub-bin.ts";
+import { tempDirsRemovedAfterEachTest } from "./_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const STUB_BUN = [
   "#!/bin/sh",
@@ -15,7 +17,7 @@ const STUB_BUN = [
 ].join("\n") + "\n";
 
 function makeFixtureRoot(): string {
-  return mkdtempSync(join(tmpdir(), "textlint-tests-"));
+  return tempDir("textlint-tests-");
 }
 
 test("a lint run returns the runner's stdout verbatim, including the path it was handed", () => {

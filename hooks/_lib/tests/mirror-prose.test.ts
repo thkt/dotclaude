@@ -1,16 +1,18 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { editedFile } from "../hook_payload.ts";
 import { check, checkEnglish } from "../mirror_prose.ts";
 import { trackedFiles } from "../../../tests/_tracked-files.ts";
+import { tempDirsRemovedAfterEachTest } from "./_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 function tempRoot(prefix: string): string {
-  return mkdtempSync(path.join(tmpdir(), prefix));
+  return tempDir(prefix);
 }
 
 function writeFixture(root: string, relative: string, content: string): string {

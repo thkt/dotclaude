@@ -1,17 +1,18 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const HOOK = join(HERE, "..", "body_proofread.ts");
 
 function tempBodyFile(content: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "body-proofread-target-"));
+  const dir = tempDir("body-proofread-target-");
   const path = join(dir, "body.md");
   writeFileSync(path, content, "utf8");
   return path;

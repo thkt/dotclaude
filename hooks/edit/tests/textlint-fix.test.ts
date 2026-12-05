@@ -1,12 +1,13 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
 import { installStub } from "../../_lib/tests/_stub-bin.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "textlint_fix.ts");
@@ -30,7 +31,7 @@ interface Fixture {
 }
 
 function fixture(): Fixture {
-  const root = mkdtempSync(path.join(tmpdir(), "textlint-fix-tests-"));
+  const root = tempDir("textlint-fix-tests-");
   const binDir = installStub(root, "bun", STUB_BUN);
   const callsFile = path.join(root, "calls");
   writeFileSync(callsFile, "");

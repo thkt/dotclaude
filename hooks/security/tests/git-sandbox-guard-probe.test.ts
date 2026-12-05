@@ -1,11 +1,12 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { denyReason, fixtureRepo, run } from "../../_lib/tests/_hook-harness.ts";
+import { denyReason, fixtureRepo, run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "git_sandbox_guard.ts");
@@ -16,7 +17,7 @@ function runHook(command: string, cwd: string, env: NodeJS.ProcessEnv): string {
 }
 
 test("a probe that does not answer within the timeout is denied with the unresolved-probe reason, driven by a git stub that sleeps", () => {
-  const shimDir = mkdtempSync(path.join(tmpdir(), "git-sandbox-guard-probe-shim-"));
+  const shimDir = tempDir("git-sandbox-guard-probe-shim-");
   const stub = path.join(shimDir, "git");
   writeFileSync(stub, "#!/bin/sh\nsleep 60\n");
   chmodSync(stub, 0o755);
@@ -39,15 +40,15 @@ test("a probe that does not answer within the timeout is denied with the unresol
 });
 
 test("a directory that is not a repository is allowed and one reached through GIT_DIR/GIT_WORK_TREE under the sandbox is denied", () => {
-  const outside = mkdtempSync(path.join(tmpdir(), "git-sandbox-guard-probe-outside-"));
+  const outside = tempDir("git-sandbox-guard-probe-outside-");
   assert.equal(
     denyReason(runHook("git checkout main", outside, { ...process.env, CLAUDE_CONFIG_DIR: outside })),
     null,
     "a directory outside any repository must probe to no target, so the call is allowed",
   );
 
-  const guarded = fixtureRepo("git-sandbox-guard-probe-repo-");
-  const elsewhere = mkdtempSync(path.join(tmpdir(), "git-sandbox-guard-probe-elsewhere-"));
+  const guarded = fixtureRepo(tempDir("git-sandbox-guard-probe-repo-"));
+  const elsewhere = tempDir("git-sandbox-guard-probe-elsewhere-");
   const command = `GIT_DIR=${guarded}/.git GIT_WORK_TREE=${guarded} git checkout main`;
   const reason = denyReason(
     runHook(command, elsewhere, { ...process.env, CLAUDE_CONFIG_DIR: guarded }),

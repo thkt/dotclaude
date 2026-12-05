@@ -1,9 +1,10 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { mkdtempSync, realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { afterEach } from "node:test";
 
 const TIMEOUT_SECONDS = 60;
 
@@ -30,8 +31,21 @@ export function git(cwd: string, ...args: string[]): string {
   return result.stdout;
 }
 
-export function fixtureRepo(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
+export function tempDirsRemovedAfterEachTest(): (prefix: string) => string {
+  const created: string[] = [];
+  afterEach(() => {
+    for (const dir of created.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  return (prefix) => {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    created.push(dir);
+    return dir;
+  };
+}
+
+export function fixtureRepo(dir: string): string {
   const init = spawnSync("git", ["init", "-q", dir]);
   if (init.status !== 0) {
     throw new Error(`git init must succeed for the fixture repository (exit ${init.status})`);
