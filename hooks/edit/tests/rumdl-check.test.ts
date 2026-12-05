@@ -1,13 +1,14 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
 import { installStub } from "../../_lib/tests/_stub-bin.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "rumdl_check.ts");
@@ -22,7 +23,7 @@ function runHook(filePath: string, env: NodeJS.ProcessEnv): string {
 }
 
 test("an edited markdown file reaches rumdl and its findings arrive through notify on both the human and the agent channel, and a missing rumdl binary leaves the hook silent", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "rumdl-check-tests-"));
+  const root = tempDir("rumdl-check-tests-");
   const mdPath = path.join(root, "violation.md");
   writeFileSync(mdPath, VIOLATING_MD);
 
@@ -57,7 +58,7 @@ test("the real rumdl binary reports the same rule on both channels, run without 
     return;
   }
 
-  const root = mkdtempSync(path.join(tmpdir(), "rumdl-check-real-"));
+  const root = tempDir("rumdl-check-real-");
   const mdPath = path.join(root, "violation.md");
   writeFileSync(mdPath, VIOLATING_MD);
 

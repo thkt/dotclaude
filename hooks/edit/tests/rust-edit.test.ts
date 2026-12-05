@@ -1,12 +1,13 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PRE = path.join(HERE, "..", "rust_pre_edit.ts");
@@ -26,7 +27,7 @@ interface Fixture {
 }
 
 function fixture(): Fixture {
-  const root = mkdtempSync(path.join(tmpdir(), "rust-edit-tests-"));
+  const root = tempDir("rust-edit-tests-");
   const repo = path.join(root, "repo");
   mkdirSync(path.join(repo, "src"), { recursive: true });
   execFileSync("git", ["-C", repo, "init", "-q"], { stdio: "ignore" });

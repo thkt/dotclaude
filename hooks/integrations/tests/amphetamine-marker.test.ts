@@ -1,15 +1,17 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { anyFresh, fresh, removeMarker, STALE_MINUTES, sweep, touchMarker } from "../amphetamine_state.ts";
+import { tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const BG_FRESH_MINUTES = 15;
 
 function fixtureDir(): string {
-  return mkdtempSync(join(tmpdir(), "amphetamine-marker-tests-"));
+  return tempDir("amphetamine-marker-tests-");
 }
 
 function backdate(path: string, minutes: number): void {

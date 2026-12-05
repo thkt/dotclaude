@@ -4,18 +4,18 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
 import { sessionId } from "../amphetamine_state.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "amphetamine_agent_session.ts");
@@ -39,7 +39,7 @@ interface Fixture {
 }
 
 function fixture(): Fixture {
-  const root = mkdtempSync(path.join(tmpdir(), "amphetamine-argv-tests-"));
+  const root = tempDir("amphetamine-argv-tests-");
   const binDir = path.join(root, "bin");
   mkdirSync(binDir, { recursive: true });
   const stub = path.join(binDir, "osascript");

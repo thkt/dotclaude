@@ -1,12 +1,13 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "client_identifier_gate.ts");
@@ -43,7 +44,7 @@ function runHook(command: string, cwd: string, listPath: string): Decision | nul
 }
 
 function scratchGuardedRepo(prefix: string): { repo: string; hook: string } {
-  const repo = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
+  const repo = realpathSync(tempDir(prefix));
   mkdirSync(path.join(repo, "hooks", "pre-bash"), { recursive: true });
   mkdirSync(path.join(repo, "hooks", "_lib"), { recursive: true });
   const hook = path.join(repo, "hooks", "pre-bash", "client_identifier_gate.ts");
@@ -58,7 +59,7 @@ function scratchGuardedRepo(prefix: string): { repo: string; hook: string } {
 }
 
 test("a commit whose added lines carry a listed term is denied with the term and the file named in the reason", () => {
-  const scratch = mkdtempSync(path.join(tmpdir(), "client-identifier-gate-hit-"));
+  const scratch = tempDir("client-identifier-gate-hit-");
   const listPath = path.join(scratch, "client-names.txt");
   writeFileSync(listPath, `# comment\n${TERM}\n\n${OTHER_TERM}\n`);
 
@@ -87,7 +88,7 @@ test("a commit whose added lines carry a listed term is denied with the term and
 });
 
 test("a dry-run commit and a commit outside the guarded repository are both allowed", () => {
-  const scratch = mkdtempSync(path.join(tmpdir(), "client-identifier-gate-dryrun-"));
+  const scratch = tempDir("client-identifier-gate-dryrun-");
   const listPath = path.join(scratch, "client-names.txt");
   writeFileSync(listPath, `# comment\n${TERM}\n\n${OTHER_TERM}\n`);
 
@@ -116,7 +117,7 @@ test("a dry-run commit and a commit outside the guarded repository are both allo
 });
 
 test("an unreadable term list and a git call that fails leave the commit allowed rather than denying on a guess", () => {
-  const scratch = mkdtempSync(path.join(tmpdir(), "client-identifier-gate-fail-"));
+  const scratch = tempDir("client-identifier-gate-fail-");
 
   const missingList = path.join(scratch, "missing.txt");
   const absentListResult = runHook("git commit -m x", GUARDED_REPO, missingList);

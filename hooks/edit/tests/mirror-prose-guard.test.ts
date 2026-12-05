@@ -1,17 +1,18 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "mirror_prose_guard.ts");
 
 function writeFixture(relative: string, content: string): string {
-  const root = mkdtempSync(path.join(tmpdir(), "mirror-prose-guard-tests-"));
+  const root = tempDir("mirror-prose-guard-tests-");
   const absolute = path.join(root, relative);
   mkdirSync(path.dirname(absolute), { recursive: true });
   writeFileSync(absolute, content);
@@ -55,7 +56,7 @@ test("an edit whose mirror is present produces no output", () => {
 });
 
 test("a payload naming a path no file sits at produces no output", () => {
-  const missing = path.join(mkdtempSync(path.join(tmpdir(), "mirror-prose-guard-missing-")), ".ja", "gone.ts");
+  const missing = path.join(tempDir("mirror-prose-guard-missing-"), ".ja", "gone.ts");
 
   assert.equal(
     runHook(missing),

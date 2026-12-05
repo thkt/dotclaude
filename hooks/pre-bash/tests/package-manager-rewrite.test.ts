@@ -1,12 +1,13 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { run } from "../../_lib/tests/_hook-harness.ts";
+import { run, tempDirsRemovedAfterEachTest } from "../../_lib/tests/_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(HERE, "..", "package_manager_rewrite.ts");
@@ -25,7 +26,7 @@ function convertedByHook(command: string, env: NodeJS.ProcessEnv): string {
 }
 
 function pathWithNiStub(): string {
-  const scratch = mkdtempSync(path.join(tmpdir(), "package-manager-rewrite-tests-"));
+  const scratch = tempDir("package-manager-rewrite-tests-");
   const stubBin = path.join(scratch, "bin");
   mkdirSync(stubBin);
   const ni = path.join(stubBin, "ni");
@@ -35,7 +36,7 @@ function pathWithNiStub(): string {
 }
 
 function pathWithoutNi(): string {
-  return mkdtempSync(path.join(tmpdir(), "package-manager-rewrite-tests-empty-"));
+  return tempDir("package-manager-rewrite-tests-empty-");
 }
 
 const FROZEN_CONVERSIONS: Record<string, { command: string; rewritten: string }> = {

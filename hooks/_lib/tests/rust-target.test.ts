@@ -1,16 +1,18 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { clippyOutput, MAX_FINDINGS } from "../rust_target.ts";
 import { installStub, withEnv } from "./_stub-bin.ts";
+import { tempDirsRemovedAfterEachTest } from "./_hook-harness.ts";
+
+const tempDir = tempDirsRemovedAfterEachTest();
 
 const EDITED_RELATIVE = "src/edited.rs";
 
 function makeFixtureRoot(): string {
-  return mkdtempSync(path.join(tmpdir(), "rust-target-tests-"));
+  return tempDir("rust-target-tests-");
 }
 
 test("a clippy run yielding more than the cap returns exactly the cap, cut after collecting the whole output", () => {
