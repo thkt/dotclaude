@@ -11,7 +11,6 @@
 | 知りたいこと                       | 参照先                                                     |
 | ---------------------------------- | ---------------------------------------------------------- |
 | 契約 (入力・出力・停止・失敗方針) | 本書                                                       |
-| レイヤー構成の設計意図             | [DESIGN.md](./DESIGN.md)                                   |
 | hook の設計意図と命名              | [HOOKS.md](./HOOKS.md)                                     |
 | Skill と Agent の使い分け          | [SKILLS_AGENTS.md](./SKILLS_AGENTS.md)                     |
 | 外部 CLI の役割                    | [CLI_TOOLS.md](./CLI_TOOLS.md)                             |
@@ -74,7 +73,6 @@ hook は stdin から JSON payload を受け取り、stdout に JSON か additio
 | PreToolUse        | `Write\|Edit`      | `edit/rust_pre_edit.ts`                         | `**/*.rs`          | 60      |
 | PostToolUse       | `Write\|Edit`      | `edit/rust_post_edit.ts`                        | `**/*.rs`          | 30      |
 | PostToolUse       | `Write\|Edit`      | `edit/textlint_fix.ts`                          | `**/*.md`          | 60      |
-| PostToolUse       | `Write\|Edit`      | `edit/mirror_prose_guard.ts`                    | `**/.ja/**`        | 10      |
 | PostToolUse       | `*`                | `integrations/amphetamine_agent_session.ts background` | なし        | 15      |
 | UserPromptSubmit  | なし               | `integrations/amphetamine_agent_session.ts acquire` | なし           | 15      |
 | UserPromptSubmit  | なし               | `codegraph prompt-hook`                         | なし               | 10      |
@@ -97,7 +95,6 @@ fail-close は判断できない入力を通さない方針、advisory は決定
 | `rust_pre_edit.ts`              | Write / Edit (`*.rs`)   | clippy の指摘を additionalContext として注入                      | advisory  |
 | `rust_post_edit.ts`             | Write / Edit (`*.rs`)   | `cargo fmt` の後に clippy を再実行し指摘を返す                    | advisory  |
 | `textlint_fix.ts`               | Write / Edit (`*.md`)   | 日本語判定を通った Markdown を textlint で自動修正                | advisory  |
-| `mirror_prose_guard.ts`         | Write / Edit (`.ja/**`) | 日本語を 1 文字も含まない `.ja/` ファイルを警告する。止めない     | advisory  |
 | `amphetamine_agent_session.ts`  | UserPromptSubmit / PostToolUse / Stop | session_id 単位の参照カウントで Mac のスリープを抑止 | fail-open |
 | `recall_index.ts`               | SessionStart            | recall の横断索引をバックグラウンドで追いつかせる。いまは SessionStart に配線していない | fail-open |
 | `failure-alert.sh`              | Stop / StopFailure      | `end_turn` 以外の終了で音を鳴らす。サブエージェントは対象外       | fail-open |
@@ -111,7 +108,6 @@ fail-close は判断できない入力を通さない方針、advisory は決定
 | `gh_filing.ts`     | `gh issue create` / `gh pr create` の本文フラグの綴り            |
 | `hook_payload.ts`  | payload の型付き読み出しと deny 封筒の生成                       |
 | `japanese.ts`      | 日本語判定としきい値                                             |
-| `mirror_prose.ts`  | `.ja/` 配下で日本語が消えた状態の検出                            |
 | `rust_target.ts`   | cargo ワークスペース根の解決と clippy 出力の整形                 |
 | `textlint.ts`      | textlint の設定解決と実行                                        |
 
@@ -214,20 +210,9 @@ lint の対象と閾値は設定ファイルが持つ。文書側で数値を繰
 
 各テストの名前が、縛る規約を述べる。
 
-## 配布契約
-
-`.claude-plugin/marketplace.json` は単一プラグイン構成である。`build` を入れるとリポジトリ全体が 1 度クローンされ、skill と agent のすべてが `build:` 名前空間で読み込まれる。
-
-| 項目           | 値                          |
-| -------------- | --------------------------- |
-| marketplace 名 | `thkt-development-workflows`|
-| プラグイン     | `build` のみ                |
-| version        | 設定しない。source の commit が版になる |
-| source         | github の `thkt/dotclaude`  |
-
 ## ミラー契約
 
-翻訳する文書は閲覧用の `.ja/` にある日本語版を正とし、同じコミットで英語版を更新する。詳細はMIRROR.mdにある。
+翻訳する文書は閲覧用の `.ja/` にある日本語版を正とし、同じコミットで英語版を更新する。
 
 | 対象                            | 扱い                                                       |
 | ------------------------------- | ---------------------------------------------------------- |

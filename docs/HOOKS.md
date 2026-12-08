@@ -14,9 +14,7 @@ The Rust binaries are also distributed as sentinels plugins, but registration go
 ### Language
 
 A hook is a shell script when its work is a few checks and a fork, and TypeScript when the logic
-is long enough to want structure or is shared with a test (DR-0114). `mirror_prose_guard.ts` is
-the second kind: its rule lives in `_lib/mirror_prose.ts` and the repository-wide sweep test
-imports the same module. Python is no longer a hook implementation language (DR-0121).
+is long enough to want structure or is shared with a test (DR-0114). Python is no longer a hook implementation language (DR-0121).
 
 A test is written in the language of the hook it covers. The ones that stay in shell are those
 placing a shell-script stub on PATH: `amphetamine_agent_session` for osascript, `rust-edit` for
@@ -69,7 +67,7 @@ A shell hook sits in the directory named after the event that fires it, so `sett
 | ------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PreToolUse         | Bash               | pre-bash/package_manager_rewrite, security/npm_install_guard, security/rm_to_trash, security/git_sandbox_guard, pre-bash/body_proofread |
 | PreToolUse         | Write/Edit         | edit/rust_pre_edit.ts                                                                                                                                             |
-| PostToolUse        | Write/Edit         | edit/rust_post_edit.ts, edit/textlint_fix.ts, edit/rumdl_check.ts, edit/mirror_prose_guard.ts                                                                     |
+| PostToolUse        | Write/Edit         | edit/rust_post_edit.ts, edit/textlint_fix.ts, edit/rumdl_check.ts                                                                                                |
 | PostToolUse        | \*                 | integrations/amphetamine_agent_session background                                                                                                                 |
 | UserPromptSubmit   | -                  | integrations/amphetamine_agent_session acquire                                                                                                                    |
 | Stop / StopFailure | -                  | lifecycle/failure-alert, integrations/amphetamine_agent_session release                                                                                           |
@@ -91,7 +89,6 @@ A shell hook sits in the directory named after the event that fires it, so `sett
 | rust_pre_edit.ts      | PreToolUse  | fail-open    | cargo clippy before .rs edits, injected as additionalContext   |
 | rust_post_edit.ts     | PostToolUse | fail-open    | cargo fmt after .rs edits, then clippy on the result           |
 | textlint_fix.ts       | PostToolUse | fail-closed  | Auto-fix a Japanese .md file with textlint                     |
-| mirror_prose_guard.ts | PostToolUse | fail-closed  | Warn when a `.ja/` file lost its Japanese prose (never blocks) |
 
 ### security/
 
@@ -120,16 +117,14 @@ Hooks driving an app outside Claude Code. Each one exits 0 when the app it targe
 ### _lib/
 
 Shared code the hooks pull in, never registered on its own. `japanese.ts` judges the language
-itself; `mirror_prose.ts` inspects what sits under `.ja/`. The first is a predicate any file can
-take, the second takes the mirror alone as its subject.
+itself.
 
 | Module          | Used by                                                          |
 | --------------- | ---------------------------------------------------------------- |
 | command_scan.ts | body_proofread, gh_filing, and the three security hooks           |
 | gh_filing.ts    | body_proofread                                                   |
-| hook_payload.ts | every hook, plus mirror_prose, rust_target and amphetamine_state |
-| mirror_prose.ts | mirror_prose_guard and the .ja/ sweep test                       |
-| japanese.ts     | body_proofread, mirror_prose, textlint_fix                       |
+| hook_payload.ts | every hook, plus rust_target and amphetamine_state              |
+| japanese.ts     | body_proofread, textlint_fix                                     |
 | textlint.ts     | textlint_fix                                                     |
 | rust_target.ts  | rust_pre_edit, rust_post_edit                                    |
 

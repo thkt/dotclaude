@@ -33,5 +33,4 @@ Location: `$DR_HOME/<repo name>/NNNN-title.md` when `DR_HOME` is set, otherwise 
 
 ## Related
 
-- [DESIGN](./DESIGN.md) - Architecture overview
 - [HOOKS](./HOOKS.md) - Hook pipeline

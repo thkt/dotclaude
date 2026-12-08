@@ -31,7 +31,7 @@ test("no test on the English side is named in Japanese", async () => {
   assert.deepEqual(
     offenders,
     [],
-    `MIRROR.md keeps test names English outside .ja/. Rename these:\n${offenders.join("\n")}`,
+    `Test names stay English outside .ja/. Rename these:\n${offenders.join("\n")}`,
   );
 });
 
