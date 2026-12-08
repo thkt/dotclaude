@@ -18,7 +18,6 @@ The rules and skills (`/scoping`, `/implement`, `/sweep`, and others) live in
 
 ```text
 .claude/
-├── CLAUDE.md              # Main configuration (AI reads this)
 ├── README.md              # This file - Quick start guide
 ├── agents/               # Specialized AI agents (1 agent)
 │   └── critics/          # Design proposal challenger (critic-design)
