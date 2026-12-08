@@ -1,7 +1,5 @@
 # SPEC
 
-📌 **[日本語版](../.ja/docs/SPEC.md)**
-
 This document collects the execution contract of every harness component in one place: inputs, outputs, stop conditions, and behavior on failure. It does not repeat design intent. `settings.json` is the source of truth for what is actually registered. The wiring table here copies it, with one exception: a script registered twice, once for `Write` and once for `Edit`, takes a single row.
 
 ## Where to look
@@ -186,9 +184,8 @@ The only check before a write is `rust_pre_edit.ts`'s clippy, which takes `.rs`.
 | Shell tests   | `find hooks sandbox -name '*.test.sh'`, one file per bash invocation                          |
 | oxlint        | `bunx oxlint --format=github`                                                                  |
 | biome         | `bunx biome lint --reporter=github`                                                            |
-| ast-grep scan | `bunx ast-grep scan . .ja`                                                                     |
+| ast-grep scan | `bunx ast-grep scan`                                                                           |
 | ast-grep rule tests | `bunx ast-grep test --skip-snapshot-tests`                                               |
-| textlint      | `bunx textlint '.ja/**/*.md'`                                                                  |
 | rumdl         | `pipx run --spec rumdl==0.2.58 rumdl check .`                                                 |
 
 ### Configuration files
@@ -210,17 +207,6 @@ The lint targets and thresholds live in configuration files. This document does 
 
 Each test's name states the convention it binds.
 
-## Mirror contract
-
-For translated documents, the Japanese reading copy in `.ja/` is canonical. Update the English version in the same commit.
-
-| Target                          | Treatment                                                  |
-| ------------------------------- | ---------------------------------------------------------- |
-| Translated document             | Translate the prose alone; identifiers and schemas stay identical |
-| Configuration carrying no prose | Identical copy                                             |
-| `output-styles/**`              | No mirror. One Japanese file at the real path              |
-| TypeScript and tests            | Runtime paths only                                          |
-
 ## What to touch when adding
 
 Here are the files a new component touches, and the command that confirms the addition took effect.
@@ -228,6 +214,5 @@ Here are the files a new component touches, and the command that confirms the ad
 | Adding   | Files to touch                                                          | Confirmation                                |
 | -------- | ----------------------------------------------------------------------- | ------------------------------------------- |
 | A hook   | `hooks/<event>/`, `settings.json`, `hooks/<event>/tests/`               | `bun test --timeout=300000 ./hooks` and `find hooks sandbox -name '*.test.sh'` |
-| A skill  | `skills/<name>/SKILL.md`, `skills/<name>/tests/`, `.ja/skills/<name>/`  | `bun test --timeout=300000 ./skills` |
-| An agent | `agents/<category>/<name>.md`, `.ja/agents/<category>/`                 | `bun test --timeout=300000 ./agents` |
-| A document | `.ja/docs/<NAME>.md` first, `docs/<NAME>.md` in the same commit       | `bunx textlint '.ja/**/*.md'` and `rumdl check .` |
+| An agent | `agents/<category>/<name>.md`                                           | `bun test --timeout=300000 ./agents` |
+| A document | `docs/<NAME>.md`                                                        | `rumdl check .` |

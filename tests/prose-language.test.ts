@@ -14,13 +14,13 @@ const JAPANESE = /[぀-ゟ゠-ヿ一-龯]/;
 
 const trackedTests = async () => {
   const { stdout } = await run("git", ["ls-files", "*.test.js", "*.test.ts"], { cwd: root });
-  return stdout.split("\n").filter((p) => p.trim() && !p.startsWith(".ja/"));
+  return stdout.split("\n").filter((p) => p.trim());
 };
 
 const REGISTRATION = /^\s*(?:test|it|describe)(?:\.\w+)?\(\s*(["'`])((?:[^\\]|\\.)*?)\1/gm;
 export const testNames = (source: string) => [...source.matchAll(REGISTRATION)].map((m) => m[2]);
 
-test("no test on the English side is named in Japanese", async () => {
+test("no test is named in Japanese", async () => {
   const offenders = [];
   for (const path of await trackedTests()) {
     const source = await readFile(join(root, path), "utf8");
@@ -31,7 +31,7 @@ test("no test on the English side is named in Japanese", async () => {
   assert.deepEqual(
     offenders,
     [],
-    `Test names stay English outside .ja/. Rename these:\n${offenders.join("\n")}`,
+    `Test names stay English. Rename these:\n${offenders.join("\n")}`,
   );
 });
 

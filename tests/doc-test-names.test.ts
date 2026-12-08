@@ -10,7 +10,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..");
 
 const TEST_FILE_NAME = /[A-Za-z0-9_.-]+\.test\.(?:js|ts)\b/g;
-const SCANNED_DOC = /^(?:\.ja\/)?(?:README\.md|docs\/[^/]+\.md)$/;
+const SCANNED_DOC = /^(?:README\.md|docs\/[^/]+\.md)$/;
 
 function testFileNamesIn(content: string): string[] {
   return content.match(TEST_FILE_NAME) ?? [];
@@ -24,7 +24,7 @@ test("the extractor takes phase-handoff.test.js and rust-edit.test.ts out of a l
   assert.deepEqual(testFileNamesIn("`tests/` binds conventions in code, run with `node --test`"), []);
 });
 
-test("every test file named by README.md, .ja/README.md, and the Markdown directly under docs/ and .ja/docs/ is the basename of a tracked file, and the scan reaches docs/SPEC.md and docs/HOOKS.md", () => {
+test("every test file named by README.md and the Markdown directly under docs/ is the basename of a tracked file, and the scan reaches docs/SPEC.md and docs/HOOKS.md", () => {
   const files = trackedFiles(REPO_ROOT);
   const docs = files.filter((path) => SCANNED_DOC.test(path));
   assert.ok(docs.includes("docs/SPEC.md"));

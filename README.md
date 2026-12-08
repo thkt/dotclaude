@@ -3,8 +3,6 @@
 A comprehensive configuration system for Claude AI with custom commands,
 development principles, and workflow optimizations.
 
-📌 **[日本語版](./.ja/README.md)**
-
 ## 🎯 Overview
 
 This repository contains personal configurations for Claude AI, including:
@@ -12,7 +10,6 @@ This repository contains personal configurations for Claude AI, including:
 - A specialized AI agent that challenges design proposals (1 agent)
 - Six quality pipeline binaries, none of them wired
   command
-- Japanese language support
 
 The rules and skills (`/scoping`, `/implement`, `/sweep`, and others) live in
 [thkt/tack](https://github.com/thkt/tack).
@@ -27,8 +24,7 @@ The rules and skills (`/scoping`, `/implement`, `/sweep`, and others) live in
 │   └── critics/          # Design proposal challenger (critic-design)
 ├── docs/                  # Design docs & guides
 ├── hooks/                 # Pre/Post tool-use hooks
-├── output-styles/         # Output style definitions
-└── .ja/                   # Japanese translations
+└── output-styles/         # Output style definitions
 ```
 
 ## 🚀 Quick Start
@@ -148,7 +144,6 @@ The `/scoping` → `/implement` flow for features and bug fixes lives in [thkt/t
 
 - **AI Processing**: English internally
 - **User Output**: Japanese (configurable)
-- **Documentation**: README.md and `docs/*.md` are available in English and Japanese
 
 ## 🛠️ Key Features
 

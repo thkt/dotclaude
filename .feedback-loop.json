@@ -19,7 +19,7 @@
     {"path": "tests/git-repo-scan.test.ts", "reason": "唯一のテストが、追跡ファイル全体を読み、withTempRepo を使わずに git init する .test.ts を探す。repo 全体の決まりの整合を確かめる"},
     {"path": "tests/lint-gate-wiring.test.js", "reason": "biome と oxlint を repo の root から全体にかけて exit 0 を確かめるテストと、.gitignore が追跡中の .js と .ts を Biome から隠さないことを確かめるテストからなる。repo 全体の整合を確かめる"},
     {"path": "tests/lint-suppression-absence.test.js", "reason": "中心のテストが、追跡ファイル全体から lint の抑止の書き方を探す。ほかの 3 つは走査が空振りしないことを示す対照である"},
-    {"path": "tests/prose-language.test.ts", "reason": "中心のテストが、.ja の外の *.test.{js,ts} 全体のテスト名が日本語でないことを走査する。名前の抽出のテストは対照である"},
+    {"path": "tests/prose-language.test.ts", "reason": "中心のテストが、*.test.{js,ts} 全体のテスト名が日本語でないことを走査する。名前の抽出のテストは対照である"},
     {"path": "tests/python-invocation-sweep.test.ts", "reason": "唯一のテストが、plugins/ の外の追跡ファイル全体から python3 の呼び出しを探す。repo 全体の整合を確かめる"},
     {"path": "tests/table-paragraph.test.ts", "reason": "中心のテストが、agents と docs の Markdown 全体から、表の後ろの段落を探す。ほかのテストは走査の届く範囲と分類器を確かめる対照である"}
   ],
