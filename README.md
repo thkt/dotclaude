@@ -9,12 +9,13 @@ development principles, and workflow optimizations.
 
 This repository contains personal configurations for Claude AI, including:
 
-- Custom slash commands for systematic development workflows (5 skills)
 - A specialized AI agent that challenges design proposals (1 agent)
-- Core AI operation principles and development best practices
 - Six quality pipeline binaries, none of them wired
   command
 - Japanese language support
+
+The rules and skills (`/scoping`, `/implement`, `/sweep`, and others) live in
+[thkt/tack](https://github.com/thkt/tack).
 
 ## 📁 Structure
 
@@ -22,50 +23,17 @@ This repository contains personal configurations for Claude AI, including:
 .claude/
 ├── CLAUDE.md              # Main configuration (AI reads this)
 ├── README.md              # This file - Quick start guide
-├── rules/                 # Rule definitions
-│   ├── core/             # Core AI operation principles
-│   ├── conventions/      # Documentation conventions
-│   └── development/      # Development patterns & methodologies
-├── skills/               # Skill-based knowledge modules (5 skills)
 ├── agents/               # Specialized AI agents (1 agent)
 │   └── critics/          # Design proposal challenger (critic-design)
 ├── docs/                  # Design docs & guides
 ├── hooks/                 # Pre/Post tool-use hooks
 ├── output-styles/         # Output style definitions
-├── .claude-plugin/        # Plugin marketplace config
 └── .ja/                   # Japanese translations
 ```
 
 ## 🚀 Quick Start
 
-### Option 1: Install as Claude Code Plugin (Recommended)
-
-This repository is available as a Claude Code plugin, allowing you to easily
-install specific workflow sets:
-
-1. **Add this repository as a marketplace**:
-
-   ```bash
-   /plugin marketplace add thkt/dotclaude
-   ```
-
-2. **Browse available plugins**:
-
-   ```bash
-   /plugin
-   ```
-
-3. **Install the plugin**:
-
-   ```bash
-   /plugin install build
-   ```
-
-#### Available Plugins
-
-- **build**: Self-contained development workflow toolkit. Installing it clones the whole repository once, so every skill and agent loads under the build: namespace. It ships the `/sweep`, `/outcome`, and `/dr` skills and the critic-design agent. `/scoping` and `/implement` live in [thkt/tack](https://github.com/thkt/tack).
-
-### Option 2: Manual Installation (Full Configuration)
+### Installation
 
 For using this as your personal `.claude` configuration:
 
@@ -81,12 +49,6 @@ For using this as your personal `.claude` configuration:
    mv ~/.claude ~/.claude.backup
    git clone https://github.com/thkt/dotclaude.git ~/.claude
    ```
-
-**Note**: Manual installation applies all skills, agents, rules, and personal
-configuration. Plugin installation also clones the whole repository, but Claude
-Code loads only its skills and agents; personal `CLAUDE.md`,
-`rules/`, and `settings.json` are not applied as rules or settings. A skill that
-cites `rules/` reads the copy inside the plugin.
 
 ## 📦 Dependencies & Setup
 
@@ -173,18 +135,10 @@ Some commands use external CLI tools for data source integration.
 
 | Tool        | Required By                           | Purpose                                                      | Install                            |
 | ----------- | ------------------------------------- | ------------------------------------------------------------ | ---------------------------------- |
-| `gh`        | `/sweep`, `/dr`, `/outcome`           | GitHub API access                                            | `brew install gh && gh auth login` |
 | `scout`     | use-cli-scout skill                   | Web search, page fetch, GitHub repo exploration, Slack fetch | `brew install thkt/tap/scout`      |
 
 **Slack reading**: `scout fetch <slack-url>` reads any Slack message/thread URL
 directly. No additional setup needed if scout is configured.
-
-## 📝 Available Commands
-
-See the complete command reference:
-
-- [English Command Reference](./docs/COMMANDS.md)
-- [日本語コマンドリファレンス](./.ja/docs/COMMANDS.md)
 
 ## 🔄 Standard Workflows
 
@@ -212,25 +166,12 @@ The `/scoping` → `/implement` flow for features and bug fixes lives in [thkt/t
 - **Progressive Enhancement**: Build simple, enhance gradually
 - **TDD/RGRC**: Red-Green-Refactor-Commit cycle for reliable code
 
-Full details: [PRINCIPLES.md](./rules/PRINCIPLES.md)
-
 ## 📚 Documentation
 
 ### Core Documentation
 
 - [Design Philosophy](./docs/DESIGN.md) - **Why this design** (設計思想・意図)
 - [SPEC](./docs/SPEC.md) - Execution contract of hooks, skills, and agents
-- [Commands Reference (English)](./docs/COMMANDS.md)
-- [Commands Reference (Japanese)](./.ja/docs/COMMANDS.md)
-- [Configuration Guide](./CLAUDE.md)
-- [Japanese Configuration](./.ja/CLAUDE.md)
-
-### Development Guides
-
-- [Principles Guide](./rules/PRINCIPLES.md) - Complete overview of all
-  development principles
-- [Markdown Conventions](./rules/conventions/MARKDOWN.md) - Markdown writing
-  and reference rules
 
 ## 🤝 Contributing
 

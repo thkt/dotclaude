@@ -49,10 +49,10 @@ graph TD
 
 | ファイル                                  | 意図             | 主な仕組み                                    |
 | ----------------------------------------- | ---------------- | --------------------------------------------- |
-| [OPERATION](../rules/core/OPERATION.md)   | 安全性の確保     | `rm` 禁止 → `mv ~/.Trash/`、破壊的操作の確認  |
-| [PREFLIGHT](../rules/core/PREFLIGHT.md)   | タスク確認の統一 | Rationalization counter、分割閾値、完了の定義 |
-| [OUTCOME](../rules/core/OUTCOME.md)       | 成果状態の可視化 | Outcome test、更新トリガー                    |
-| [BOUNDARIES](../rules/core/BOUNDARIES.md) | 原則の適用境界   | 一般定義からの差分 (閾値、既定の修正)         |
+| [OPERATION](https://github.com/thkt/tack/blob/main/rules/core/OPERATION.md)   | 安全性の確保     | `rm` 禁止 → `mv ~/.Trash/`、破壊的操作の確認  |
+| [PREFLIGHT](https://github.com/thkt/tack/blob/main/rules/core/PREFLIGHT.md)   | タスク確認の統一 | Rationalization counter、分割閾値、完了の定義 |
+| OUTCOME       | 成果状態の可視化 | Outcome test、更新トリガー                    |
+| [BOUNDARIES](https://github.com/thkt/tack/blob/main/rules/core/BOUNDARIES.md) | 原則の適用境界   | 一般定義からの差分 (閾値、既定の修正)         |
 
 #### 設計理由
 
@@ -66,7 +66,7 @@ graph TD
 
 | ファイル                                | 意図                             |
 | --------------------------------------- | -------------------------------- |
-| [PRINCIPLES.md](../rules/PRINCIPLES.md) | 原則の優先度、依存関係、衝突解決 |
+| PRINCIPLES.md | 原則の優先度、依存関係、衝突解決 |
 
 #### 原則の階層
 
@@ -94,11 +94,11 @@ Contextual (SOLID / Law of Demeter / TIDYINGS ほか)
 
 | ファイル                                                        | 意図                     | 主な閾値                               |
 | --------------------------------------------------------------- | ------------------------ | -------------------------------------- |
-| [TESTING](../rules/development/TESTING.md)                      | カバレッジの観点と質     | delta-based gate、優先領域別の深度     |
-| [TIDYINGS](../rules/development/TIDYINGS.md)                    | クリーンアップの範囲制限 | 振る舞い変更なし、編集ファイル限定     |
-| [E2E](../rules/development/E2E.md)                              | E2E suite の範囲制限     | 主要経路に限った小さな suite           |
-| [SOURCING](../rules/development/SOURCING.md)                    | 出典に基づく API 記述    | 固定バージョンの公式ドキュメントを優先 |
-| [PRINCIPLES.md#Progressive Enhancement](../rules/PRINCIPLES.md) | 段階的構築               | CSS-First、Outcome-First               |
+| [TESTING](https://github.com/thkt/tack/blob/main/rules/development/TESTING.md)                      | カバレッジの観点と質     | delta-based gate、優先領域別の深度     |
+| [TIDYINGS](https://github.com/thkt/tack/blob/main/rules/development/TIDYINGS.md)                    | クリーンアップの範囲制限 | 振る舞い変更なし、編集ファイル限定     |
+| [E2E](https://github.com/thkt/tack/blob/main/rules/development/E2E.md)                              | E2E suite の範囲制限     | 主要経路に限った小さな suite           |
+| [SOURCING](https://github.com/thkt/tack/blob/main/rules/development/SOURCING.md)                    | 出典に基づく API 記述    | 固定バージョンの公式ドキュメントを優先 |
+| PRINCIPLES.md#Progressive Enhancement | 段階的構築               | CSS-First、Outcome-First               |
 
 #### AI 失敗パターン (インライン)
 
@@ -120,12 +120,12 @@ Contextual (SOLID / Law of Demeter / TIDYINGS ほか)
 
 | ファイル                                       | 意図                       |
 | ---------------------------------------------- | -------------------------- |
-| [MARKDOWN](../rules/conventions/MARKDOWN.md)   | Markdown 規約              |
-| [MIRROR](../rules/conventions/MIRROR.md)       | `.ja/` 正のミラー運用      |
-| [SKILLS](../rules/conventions/SKILLS.md)       | Skill 定義の標準           |
-| [SUBAGENT](../rules/conventions/SUBAGENT.md)   | サブエージェント定義の標準 |
-| [PLUGIN](../rules/conventions/PLUGIN.md)       | プラグイン制約             |
-| [PROSE](../rules/conventions/PROSE.md)         | 語彙の具体化と文の接続     |
+| [MARKDOWN](https://github.com/thkt/tack/blob/main/rules/conventions/MARKDOWN.md)   | Markdown 規約              |
+| MIRROR       | `.ja/` 正のミラー運用      |
+| [SKILLS](https://github.com/thkt/tack/blob/main/rules/conventions/SKILLS.md)       | Skill 定義の標準           |
+| SUBAGENT   | サブエージェント定義の標準 |
+| PLUGIN       | プラグイン制約             |
+| [PROSE](https://github.com/thkt/tack/blob/main/rules/conventions/PROSE.md)         | 語彙の具体化と文の接続     |
 
 #### 設計理由
 
@@ -159,7 +159,6 @@ Contextual (SOLID / Law of Demeter / TIDYINGS ほか)
 
 | ドキュメント                        | 内容                                                                         |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
-| [COMMANDS](./COMMANDS.md)           | コマンドの実装                                                               |
 | [SKILLS_AGENTS](./SKILLS_AGENTS.md) | Skill/agent の仕組みと利用                                                   |
 | [HOOKS](./HOOKS.md)                 | Hook システムと Quality Pipeline                                             |
 | [GLOSSARY](./GLOSSARY.md)           | ユビキタス言語辞書                                                           |

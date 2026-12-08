@@ -8,11 +8,11 @@ Claude AI のためのカスタムコマンド、開発原則、ワークフロ�
 
 このリポジトリは Claude AI のパーソナル設定を含み、以下を提供する。
 
-- 体系的な開発ワークフローのためのカスタムスラッシュコマンド (5 skills)
 - 設計案に反論する専門 AI エージェント (1 agent)
-- AI 動作のコア原則と開発のベストプラクティス
 - 品質パイプラインバイナリ 6 本。いずれも未配線
 - 日本語サポート
+
+rules と skill (`/scoping`、`/implement`、`/sweep` など) は [thkt/tack](https://github.com/thkt/tack) にある。
 
 ## 📁 構造
 
@@ -20,49 +20,17 @@ Claude AI のためのカスタムコマンド、開発原則、ワークフロ�
 .claude/
 ├── CLAUDE.md             # メイン設定 (AI が読み込む)
 ├── README.md             # このファイル。クイックスタートガイド
-├── rules/                # ルール定義
-│   ├── core/             # AI 動作のコア原則
-│   ├── conventions/      # ドキュメント規約
-│   └── development/      # 開発パターン・方法論
-├── skills/               # スキルベースのナレッジモジュール (5 skills)
 ├── agents/               # 専門 AI エージェント (1 agent)
 │   └── critics/          # 設計案への反論 (critic-design)
 ├── docs/                 # 設計ドキュメント・ガイド
 ├── hooks/                # Pre/Post tool-use フック
 ├── output-styles/        # 出力スタイル定義
-├── .claude-plugin/       # プラグインマーケットプレイス設定
 └── .ja/                  # 日本語翻訳
 ```
 
 ## 🚀 クイックスタート
 
-### Option 1: Claude Code プラグインとしてインストール (推奨)
-
-このリポジトリは Claude Code プラグインとして提供されており、特定のワークフローセットを簡単にインストールできる。
-
-1. このリポジトリをマーケットプレイスに追加する。
-
-   ```bash
-   /plugin marketplace add thkt/dotclaude
-   ```
-
-2. 利用可能なプラグインを確認する。
-
-   ```bash
-   /plugin
-   ```
-
-3. プラグインをインストールする。
-
-   ```bash
-   /plugin install build
-   ```
-
-#### 利用可能なプラグイン
-
-- build: 自己完結の開発ワークフロー一式。install 時にリポジトリ全体を一度 clone し、全 skill/agent を build: namespace でロードする。`/sweep`、`/outcome`、`/dr` の 3 skill と critic-design エージェントを配る。`/scoping` と `/implement` は[thkt/tack](https://github.com/thkt/tack)にある。
-
-### Option 2: 手動インストール (フル設定)
+### インストール
 
 これを個人の `.claude` 設定として使う場合。
 
@@ -78,8 +46,6 @@ Claude AI のためのカスタムコマンド、開発原則、ワークフロ�
    mv ~/.claude ~/.claude.backup
    git clone https://github.com/thkt/dotclaude.git ~/.claude
    ```
-
-注意: 手動インストールでは、すべてのスキル、エージェント、ルール、個人設定が読み込まれる。プラグインインストールもリポジトリ全体を clone するが、Claude Code が読み込むのは skill と agent だけで、個人の `CLAUDE.md`、`rules/`、`settings.json` はルールや設定として適用されない。skill が `rules/` を引用するときは plugin 内のコピーを読む。
 
 ## 📦 依存関係とセットアップ
 
@@ -161,17 +127,9 @@ brew tap thkt/tap
 
 | ツール      | 利用コマンド                          | 用途                                                              | インストール                       |
 | ----------- | ------------------------------------- | ----------------------------------------------------------------- | ---------------------------------- |
-| `gh`        | `/sweep`, `/dr`, `/outcome`           | GitHub API アクセス                                               | `brew install gh && gh auth login` |
 | `scout`     | use-cli-scout skill                   | Web 検索、ページ取得、GitHub リポジトリ探索、Slack メッセージ取得 | `brew install thkt/tap/scout`      |
 
 Slack 読み込み: `scout fetch <slack-url>` で任意の Slack メッセージ/スレッド URL を直接読み込む。scout が設定済みなら追加設定は不要。
-
-## 📝 利用可能なコマンド
-
-完全なコマンドリファレンスを参照する。
-
-- [English Command Reference](../docs/COMMANDS.md)
-- [日本語コマンドリファレンス](./docs/COMMANDS.md)
 
 ## 🔄 標準ワークフロー
 
@@ -197,23 +155,12 @@ Slack 読み込み: `scout fetch <slack-url>` で任意の Slack メッセージ
 - Progressive Enhancement: シンプルに作り、段階的に拡張する
 - TDD/RGRC: 信頼性のあるコードのための Red-Green-Refactor-Commit サイクル
 
-詳細: [PRINCIPLES.md](./rules/PRINCIPLES.md)
-
 ## 📚 ドキュメント
 
 ### コアドキュメント
 
 - [Design Philosophy](./docs/DESIGN.md). 設計思想・意図
 - [SPEC](./docs/SPEC.md). hook, skill, agent の実行契約
-- [Commands Reference (English)](../docs/COMMANDS.md)
-- [Commands Reference (Japanese)](./docs/COMMANDS.md)
-- [Configuration Guide](../CLAUDE.md)
-- [Japanese Configuration](./CLAUDE.md)
-
-### 開発ガイド
-
-- [Principles Guide](./rules/PRINCIPLES.md). 全開発原則の概要
-- [Markdown Conventions](./rules/conventions/MARKDOWN.md). Markdown 記述・参照ルール
 
 ## 🤝 コントリビュート
 

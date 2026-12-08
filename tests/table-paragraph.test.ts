@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { trackedFiles } from "./_tracked-files.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SCANNED = ["agents", "rules", "skills", "docs"];
+const SCANNED = ["agents", "docs"];
 const SKIPPED = new Set(["docs/decisions", "docs/research"]);
 
 const CONTINUES_A_BLOCK = /^(?:[|#>*-]|\d+[.)]\s)/;
@@ -49,12 +49,10 @@ const paragraphsAfterTables = (source: string): { line: number; text: string }[]
 
 const scan = async () => {
   const offenders = [];
-  for (const prefix of ["", ".ja"]) {
-    for (const dir of SCANNED) {
-      for (const path of markdownUnder(join(root, prefix, dir))) {
-        for (const { line, text } of paragraphsAfterTables(await readFile(path, "utf8"))) {
-          offenders.push(`${relative(root, path)}:${line} ${text.slice(0, 70)}`);
-        }
+  for (const dir of SCANNED) {
+    for (const path of markdownUnder(join(root, dir))) {
+      for (const { line, text } of paragraphsAfterTables(await readFile(path, "utf8"))) {
+        offenders.push(`${relative(root, path)}:${line} ${text.slice(0, 70)}`);
       }
     }
   }

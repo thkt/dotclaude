@@ -227,7 +227,7 @@ Each test's name states the convention it binds.
 
 ## Mirror contract
 
-For translated documents, the Japanese reading copy in `.ja/` is canonical. Update the English version in the same commit. [MIRROR.md](../rules/conventions/MIRROR.md) carries the details.
+For translated documents, the Japanese reading copy in `.ja/` is canonical. Update the English version in the same commit. MIRROR.md carries the details.
 
 | Target                          | Treatment                                                  |
 | ------------------------------- | ---------------------------------------------------------- |

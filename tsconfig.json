@@ -13,11 +13,10 @@
   },
   "include": [
     "hooks/**/*.ts",
-    "skills/**/*.ts",
     "tests/**/*.ts",
     "mods/**/*.ts"
   ],
   // mods/*/hooks/register.ts と mods/*/tests/ は 'claude-code' の型を import する。その宣言は
   // /plugin-types が各マシンの .claude/types/ に書き出すもので、CI には無い。
-  "exclude": ["mods/*/hooks/register.ts", "mods/*/tests/**", "skills/scoping", "skills/implement"]
+  "exclude": ["mods/*/hooks/register.ts", "mods/*/tests/**"]
 }

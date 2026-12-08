@@ -138,7 +138,7 @@
     "engineering@synced": false,
     "productivity@synced": false,
     "enterprise-search@synced": false,
-    "setup-feedback-loop@feedback-loop": true
+    "setup-rein@rein": true
   },
   "extraKnownMarketplaces": {
     "agent-browser": {
@@ -183,10 +183,10 @@
         "repo": "masuP9/a11y-specialist-skills"
       }
     },
-    "feedback-loop": {
+    "rein": {
       "source": {
         "source": "github",
-        "repo": "thkt/feedback-loop"
+        "repo": "thkt/rein"
       }
     }
   },

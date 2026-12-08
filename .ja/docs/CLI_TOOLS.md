@@ -49,7 +49,7 @@ Web 検索、ページ取得、GitHub リポジトリ探索。検索系 (`search
 
 ### 適用条件
 
-Web 上の情報を読むときは scout を使う。最新ドキュメント、リリースノート、GitHub リポジトリ探索が対象で、深いリサーチは scout research が担う。scout で読めなければ、その API 使用や claim は `unverified` として扱う ([SOURCING.md](../rules/development/SOURCING.md))。
+Web 上の情報を読むときは scout を使う。最新ドキュメント、リリースノート、GitHub リポジトリ探索が対象で、深いリサーチは scout research が担う。scout で読めなければ、その API 使用や claim は `unverified` として扱う ([SOURCING.md](https://github.com/thkt/tack/blob/main/rules/development/SOURCING.md))。
 
 ## recall
 

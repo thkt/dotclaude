@@ -133,6 +133,5 @@ SKILL.md → reference.md (1 階層のみ)
 
 ## 関連
 
-- [COMMANDS.md](./COMMANDS.md). コマンドの実装
-- [SKILLS](../rules/conventions/SKILLS.md). Skill 定義書式
-- [SUBAGENT](../rules/conventions/SUBAGENT.md). サブエージェント定義書式
+- [SKILLS](https://github.com/thkt/tack/blob/main/rules/conventions/SKILLS.md). Skill 定義書式
+- SUBAGENT. サブエージェント定義書式
