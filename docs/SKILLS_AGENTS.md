@@ -2,8 +2,6 @@
 
 Design intent and usage guidelines for Skills and Agents.
 
-📌 **[日本語版](../.ja/docs/SKILLS_AGENTS.md)**
-
 ## Core Concept
 
 ```mermaid

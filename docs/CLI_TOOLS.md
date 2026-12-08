@@ -2,8 +2,6 @@
 
 External CLI tools that extend Claude Code's capabilities.
 
-📌 **[日本語版](../.ja/docs/CLI_TOOLS.md)**
-
 ## Overview
 
 4 Rust CLI tools (scout, recall, sae, and xr), each purpose-built for a specific
