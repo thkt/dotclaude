@@ -25,6 +25,7 @@ history/
 # Claude
 /.analysis/
 /.claude/*
+!/.claude/AGENTS.md
 !/.claude/rules/
 !/.claude/workspace/
 /.claude/workspace/*
@@ -120,7 +121,8 @@ plugins/*
 skills/synced/
 # Claude Code が削除した skill の置き場。追跡すると root から走るテストがここを歩く
 skills/.trash/
-# thkt の手元で thkt/tack の rules と skill を指す symlink。正本は tack にある
+# thkt の手元で thkt/tack の CLAUDE.md、rules、skill を指す symlink。正本は tack にある
+/CLAUDE.md
 /rules/
 /skills/
 
