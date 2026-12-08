@@ -26,5 +26,4 @@
 
 ## 関連
 
-- [DESIGN](./DESIGN.md). アーキテクチャ概要
 - [HOOKS](./HOOKS.md). フックパイプライン

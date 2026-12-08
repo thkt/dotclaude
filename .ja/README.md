@@ -159,7 +159,6 @@ Slack 読み込み: `scout fetch <slack-url>` で任意の Slack メッセージ
 
 ### コアドキュメント
 
-- [Design Philosophy](./docs/DESIGN.md). 設計思想・意図
 - [SPEC](./docs/SPEC.md). hook, skill, agent の実行契約
 
 ## 🤝 コントリビュート

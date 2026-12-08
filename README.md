@@ -170,7 +170,6 @@ The `/scoping` → `/implement` flow for features and bug fixes lives in [thkt/t
 
 ### Core Documentation
 
-- [Design Philosophy](./docs/DESIGN.md) - **Why this design** (設計思想・意図)
 - [SPEC](./docs/SPEC.md) - Execution contract of hooks, skills, and agents
 
 ## 🤝 Contributing

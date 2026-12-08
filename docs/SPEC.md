@@ -11,7 +11,6 @@ The document you want depends on the question. This one answers what happens; th
 | Question                                  | Where                                       |
 | ----------------------------------------- | ------------------------------------------- |
 | Contract (input, output, stop, failure)   | This document                               |
-| Design intent of the layer structure      | [DESIGN.md](./DESIGN.md)                    |
 | Design intent and naming of hooks         | [HOOKS.md](./HOOKS.md)                      |
 | Skills versus Agents                      | [SKILLS_AGENTS.md](./SKILLS_AGENTS.md)      |
 | Role of each external CLI                 | [CLI_TOOLS.md](./CLI_TOOLS.md)              |
@@ -210,7 +209,6 @@ The lint targets and thresholds live in configuration files. This document does 
 `tests/` binds conventions in code. What a document alone failed to hold ended up here.
 
 Each test's name states the convention it binds.
-
 
 ## Mirror contract
 
