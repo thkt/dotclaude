@@ -134,6 +134,5 @@ Reason: each extra level adds files to read and makes the reference graph harder
 
 ## Related
 
-- [COMMANDS.md](./COMMANDS.md) - How the commands are implemented
-- [SKILLS](../rules/conventions/SKILLS.md) - Skill definition format
-- [SUBAGENT](../rules/conventions/SUBAGENT.md) - Sub-agent definition format
+- [SKILLS](https://github.com/thkt/tack/blob/main/rules/conventions/SKILLS.md) - Skill definition format
+- SUBAGENT - Sub-agent definition format

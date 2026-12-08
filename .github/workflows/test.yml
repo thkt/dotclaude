@@ -59,8 +59,8 @@ jobs:
       - name: Shell tests
         run: find hooks sandbox -name '*.test.sh' -print0 | xargs -0 -r -n1 -t bash
 
-      # 3 つとも hook か手元でしか走っておらず、指摘が溜まっても誰も気付かなかった。
-      # oxlint と textlint は devDependency なので、上の Install がそのまま入れる。
+      # どれも hook か手元でしか走っておらず、指摘が溜まっても誰も気付かなかった。
+      # oxlint は devDependency なので、上の Install がそのまま入れる。
       # --format=github は error を PR の annotation にする。
       - name: oxlint
         run: bunx oxlint --format=github
@@ -71,15 +71,10 @@ jobs:
         run: bunx biome lint --reporter=github
 
       - name: ast-grep scan
-        run: bunx ast-grep scan . .ja
+        run: bunx ast-grep scan
 
       - name: ast-grep rule tests
         run: bunx ast-grep test --skip-snapshot-tests
-
-      # クォートしたまま渡し、glob の展開は textlint 側にさせる。シェルに展開させると
-      # globstar の有無で対象ファイル数が変わる。
-      - name: textlint
-        run: bunx textlint '.ja/**/*.md'
 
       # rumdl は JS 依存に無いので版を直に固定する。`fmt` でなく `check` なのは、
       # コードスパン内の末尾スペースと見出しレベルで、自動修正が内容を壊す実例が出たため (#329)。

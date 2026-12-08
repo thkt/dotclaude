@@ -51,7 +51,7 @@ The canonical reference is the use-cli-scout skill and `scout --help`. The table
 
 ### When to Use
 
-Reach for scout for anything on the web. It covers latest docs, release notes, and GitHub repo exploration, and `scout research` handles a compiled multi-page report. When scout cannot read the source, treat that API usage or claim as `unverified` ([SOURCING.md](../rules/development/SOURCING.md)).
+Reach for scout for anything on the web. It covers latest docs, release notes, and GitHub repo exploration, and `scout research` handles a compiled multi-page report. When scout cannot read the source, treat that API usage or claim as `unverified` ([SOURCING.md](https://github.com/thkt/tack/blob/main/rules/development/SOURCING.md)).
 
 ## recall
 

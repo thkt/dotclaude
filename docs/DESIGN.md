@@ -49,10 +49,10 @@ Top-priority rules. Prevent AI runaway and keep users informed.
 
 | File                                      | Intent                   | Key Mechanism                                                        |
 | ----------------------------------------- | ------------------------ | -------------------------------------------------------------------- |
-| [OPERATION](../rules/core/OPERATION.md)   | Ensure safety            | `rm` prohibited → `mv ~/.Trash/`, destructive op confirmation        |
-| [PREFLIGHT](../rules/core/PREFLIGHT.md)   | Task check unified       | Rationalization counters, decomposition thresholds, done definitions |
-| [OUTCOME](../rules/core/OUTCOME.md)       | Outcome state visibility | Outcome test, update triggers                                        |
-| [BOUNDARIES](../rules/core/BOUNDARIES.md) | Principle boundaries     | Deltas from the general definition (thresholds, default corrections) |
+| [OPERATION](https://github.com/thkt/tack/blob/main/rules/core/OPERATION.md)   | Ensure safety            | `rm` prohibited → `mv ~/.Trash/`, destructive op confirmation        |
+| [PREFLIGHT](https://github.com/thkt/tack/blob/main/rules/core/PREFLIGHT.md)   | Task check unified       | Rationalization counters, decomposition thresholds, done definitions |
+| OUTCOME       | Outcome state visibility | Outcome test, update triggers                                        |
+| [BOUNDARIES](https://github.com/thkt/tack/blob/main/rules/core/BOUNDARIES.md) | Principle boundaries     | Deltas from the general definition (thresholds, default corrections) |
 
 #### Why this design
 
@@ -66,7 +66,7 @@ Priority order and conflict resolution for design decisions.
 
 | File                                    | Intent                                                |
 | --------------------------------------- | ----------------------------------------------------- |
-| [PRINCIPLES.md](../rules/PRINCIPLES.md) | Principle priority, dependencies, conflict resolution |
+| PRINCIPLES.md | Principle priority, dependencies, conflict resolution |
 
 #### Principle Hierarchy
 
@@ -94,11 +94,11 @@ Concrete standards for daily development.
 
 | File                                                            | Intent                            | Key Threshold                          |
 | --------------------------------------------------------------- | --------------------------------- | -------------------------------------- |
-| [TESTING](../rules/development/TESTING.md)                      | Coverage perspectives and quality | Delta-based gate, per-area depth       |
-| [TIDYINGS](../rules/development/TIDYINGS.md)                    | Scope cleanup limits              | No behavior changes, edited files only |
-| [E2E](../rules/development/E2E.md)                              | E2E suite scope limits            | Small suite limited to primary paths   |
-| [SOURCING](../rules/development/SOURCING.md)                    | Source-backed API code            | Official docs for the pinned version   |
-| [PRINCIPLES.md#Progressive Enhancement](../rules/PRINCIPLES.md) | Incremental building              | CSS-First, Outcome-First               |
+| [TESTING](https://github.com/thkt/tack/blob/main/rules/development/TESTING.md)                      | Coverage perspectives and quality | Delta-based gate, per-area depth       |
+| [TIDYINGS](https://github.com/thkt/tack/blob/main/rules/development/TIDYINGS.md)                    | Scope cleanup limits              | No behavior changes, edited files only |
+| [E2E](https://github.com/thkt/tack/blob/main/rules/development/E2E.md)                              | E2E suite scope limits            | Small suite limited to primary paths   |
+| [SOURCING](https://github.com/thkt/tack/blob/main/rules/development/SOURCING.md)                    | Source-backed API code            | Official docs for the pinned version   |
+| PRINCIPLES.md#Progressive Enhancement | Incremental building              | CSS-First, Outcome-First               |
 
 #### AI Failure Patterns (inline)
 
@@ -120,12 +120,12 @@ Consistency across documentation, plugins, and translations.
 
 | File                                           | Intent                                |
 | ---------------------------------------------- | ------------------------------------- |
-| [MARKDOWN](../rules/conventions/MARKDOWN.md)   | Markdown conventions                  |
-| [MIRROR](../rules/conventions/MIRROR.md)       | `.ja/`-canonical mirroring            |
-| [SKILLS](../rules/conventions/SKILLS.md)       | Skill definition standard             |
-| [SUBAGENT](../rules/conventions/SUBAGENT.md)   | Sub-agent definition standard         |
-| [PLUGIN](../rules/conventions/PLUGIN.md)       | Plugin constraints                    |
-| [PROSE](../rules/conventions/PROSE.md)         | Term concretization and sentence flow |
+| [MARKDOWN](https://github.com/thkt/tack/blob/main/rules/conventions/MARKDOWN.md)   | Markdown conventions                  |
+| MIRROR       | `.ja/`-canonical mirroring            |
+| [SKILLS](https://github.com/thkt/tack/blob/main/rules/conventions/SKILLS.md)       | Skill definition standard             |
+| SUBAGENT   | Sub-agent definition standard         |
+| PLUGIN       | Plugin constraints                    |
+| [PROSE](https://github.com/thkt/tack/blob/main/rules/conventions/PROSE.md)         | Term concretization and sentence flow |
 
 #### Why this design
 
@@ -162,7 +162,6 @@ Refer to:
 
 | Document                            | Content                                                                             |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
-| [COMMANDS](./COMMANDS.md)           | How the commands are implemented                                                    |
 | [SKILLS_AGENTS](./SKILLS_AGENTS.md) | Skill/agent mechanisms and usage                                                    |
 | [HOOKS](./HOOKS.md)                 | Hook system and Quality Pipeline                                                    |
 | [GLOSSARY](./GLOSSARY.md)           | Ubiquitous language dictionary                                                      |

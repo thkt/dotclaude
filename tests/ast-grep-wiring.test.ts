@@ -12,11 +12,3 @@ test("settings.json grants Bash(ast-grep *)", async () => {
 
   assert.ok(allow.includes("Bash(ast-grep *)"), "permissions.allow lists Bash(ast-grep *)");
 });
-
-test("rules/development/TOOLS.md carries no paths frontmatter on either side, so it loads in every session", async () => {
-  for (const prefix of ["", ".ja"]) {
-    const rel = join(prefix, "rules", "development", "TOOLS.md");
-    const doc = await readFile(join(root, rel), "utf8");
-    assert.ok(!/^paths:/m.test(doc), `${rel} declares no paths: key, so nothing gates its load`);
-  }
-});
