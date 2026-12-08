@@ -74,7 +74,6 @@ A hook that stops a call goes through `hook_payload.deny` and emits the same env
 | PreToolUse        | `Write\|Edit`      | `edit/rust_pre_edit.ts`                         | `**/*.rs`          | 60      |
 | PostToolUse       | `Write\|Edit`      | `edit/rust_post_edit.ts`                        | `**/*.rs`          | 30      |
 | PostToolUse       | `Write\|Edit`      | `edit/textlint_fix.ts`                          | `**/*.md`          | 60      |
-| PostToolUse       | `Write\|Edit`      | `edit/mirror_prose_guard.ts`                    | `**/.ja/**`        | 10      |
 | PostToolUse       | `*`                | `integrations/amphetamine_agent_session.ts background` | none         | 15      |
 | UserPromptSubmit  | none               | `integrations/amphetamine_agent_session.ts acquire` | none           | 15      |
 | UserPromptSubmit  | none               | `codegraph prompt-hook`                         | none               | 10      |
@@ -97,7 +96,6 @@ fail-close refuses input it cannot judge, advisory always decides allow and retu
 | `rust_pre_edit.ts`              | Write / Edit (`*.rs`)   | Injects clippy findings as additionalContext                      | advisory     |
 | `rust_post_edit.ts`             | Write / Edit (`*.rs`)   | Runs `cargo fmt`, then clippy again, and returns the findings     | advisory     |
 | `textlint_fix.ts`               | Write / Edit (`*.md`)   | Auto-fixes a Markdown file that passes the Japanese check         | advisory     |
-| `mirror_prose_guard.ts`         | Write / Edit (`.ja/**`) | Warns about a `.ja/` file with no Japanese character. Never blocks | advisory    |
 | `amphetamine_agent_session.ts`  | UserPromptSubmit / PostToolUse / Stop | Holds the Mac awake through a reference count per session_id | fail-open |
 | `recall_index.ts`               | SessionStart            | Catches recall's cross-session index up in the background. Not wired into SessionStart for now | fail-open    |
 | `failure-alert.sh`              | Stop / StopFailure      | Sounds a turn that ended as anything but `end_turn`. Subagents are out of scope | fail-open |
@@ -111,7 +109,6 @@ fail-close refuses input it cannot judge, advisory always decides allow and retu
 | `gh_filing.ts`     | The body-flag spellings of `gh issue create` / `gh pr create`    |
 | `hook_payload.ts`  | Typed payload reads and the deny envelope                        |
 | `japanese.ts`      | Japanese detection and its threshold                             |
-| `mirror_prose.ts`  | Detection of a `.ja/` file whose Japanese is gone                |
 | `rust_target.ts`   | Cargo workspace root resolution and clippy output shaping        |
 | `textlint.ts`      | textlint config resolution and invocation                       |
 
@@ -214,20 +211,10 @@ The lint targets and thresholds live in configuration files. This document does 
 
 Each test's name states the convention it binds.
 
-## Distribution contract
-
-`.claude-plugin/marketplace.json` is a single-plugin configuration. Installing `build` clones the whole repository once, and every skill and agent loads under the `build:` namespace.
-
-| Item           | Value                       |
-| -------------- | --------------------------- |
-| Marketplace    | `thkt-development-workflows`|
-| Plugin         | `build` only                |
-| version        | Not set. The source commit is the version |
-| source         | github `thkt/dotclaude`     |
 
 ## Mirror contract
 
-For translated documents, the Japanese reading copy in `.ja/` is canonical. Update the English version in the same commit. MIRROR.md carries the details.
+For translated documents, the Japanese reading copy in `.ja/` is canonical. Update the English version in the same commit.
 
 | Target                          | Treatment                                                  |
 | ------------------------------- | ---------------------------------------------------------- |

@@ -25,7 +25,6 @@
   ],
   "ignoredChanges": ["**/*.md", "docs/**"],
   "dependencies": [
-    {"inputs": ["**/*.md"], "tests": ["hooks/_lib/tests/mirror-prose.test.ts"]},
     {"inputs": [".gitignore"], "tests": ["tests/research-tracking.test.ts"]},
     {"inputs": ["settings.json"], "tests": ["tests/ast-grep-wiring.test.ts"]},
     {"inputs": ["biome.json"], "tests": ["tests/biome-cognitive-complexity-discipline.test.js"]},

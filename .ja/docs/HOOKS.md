@@ -13,7 +13,7 @@ Rust バイナリは sentinels プラグインとしても配布するが、登�
 
 ### 言語
 
-hook をシェルスクリプトで書くのは、仕事が数個の判定と 1 回の fork で済むとき。構造が要るほど処理が長いか、テストと共有するときは TypeScript で書く (DR-0114)。`mirror_prose_guard.ts` が後者で、規則そのものは `_lib/mirror_prose.ts` にあり、リポジトリ一括検査のテストも同じモジュールを読む。Python は hook の実装言語から外した (DR-0121)。
+hook をシェルスクリプトで書くのは、仕事が数個の判定と 1 回の fork で済むとき。構造が要るほど処理が長いか、テストと共有するときは TypeScript で書く (DR-0114)。Python は hook の実装言語から外した (DR-0121)。
 
 テストは hook 本体と同じ言語で書く。シェルに残すのは、スタブとしてシェルスクリプトを PATH へ置くものだけで、`amphetamine_agent_session` の osascript と `rust-edit` の cargo がこれにあたる。
 
@@ -49,7 +49,7 @@ Bash ゲートの hook はすべての Bash 呼び出しで発火する。その
 | ---------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PreToolUse       | Bash               | pre-bash/package_manager_rewrite, security/npm_install_guard, security/rm_to_trash, security/git_sandbox_guard, pre-bash/body_proofread |
 | PreToolUse       | Write/Edit         | edit/rust_pre_edit.ts                                                                                                                                             |
-| PostToolUse      | Write/Edit         | edit/rust_post_edit.ts, edit/textlint_fix.ts, edit/rumdl_check.ts, edit/mirror_prose_guard.ts                                                                     |
+| PostToolUse      | Write/Edit         | edit/rust_post_edit.ts, edit/textlint_fix.ts, edit/rumdl_check.ts                                                                                                |
 | PostToolUse      | \*                 | integrations/amphetamine_agent_session background                                                                                                                 |
 | UserPromptSubmit | -                  | integrations/amphetamine_agent_session acquire                                                                                                                    |
 | Stop/StopFailure | -                  | lifecycle/failure-alert, integrations/amphetamine_agent_session release                                                                                           |
@@ -71,7 +71,6 @@ Bash ゲートの hook はすべての Bash 呼び出しで発火する。その
 | rust_pre_edit.ts      | PreToolUse  | fail-open   | .rs 編集前に cargo clippy を走らせ、結果を additionalContext へ注入 |
 | rust_post_edit.ts     | PostToolUse | fail-open   | .rs 編集後に cargo fmt、その結果へ clippy                           |
 | textlint_fix.ts       | PostToolUse | fail-closed | 日本語の .md ファイルを textlint で自動修正                         |
-| mirror_prose_guard.ts | PostToolUse | fail-closed | `.ja/` のファイルが日本語の散文を失ったら警告する (ブロックしない)  |
 
 ### security/
 
@@ -99,15 +98,14 @@ Claude Code の外にあるアプリを動かす hook。対象のアプリが無
 
 ### _lib/
 
-hook が読み込む共有コード。単体では登録しない。`japanese.ts` は言語そのものを判定し、`mirror_prose.ts` は `.ja/` の中身を検査する。前者はどのファイルにも使える述語で、後者はミラーだけを対象に取る。
+hook が読み込む共有コード。単体では登録しない。`japanese.ts` は言語そのものを判定する。
 
 | モジュール      | 利用元                                                      |
 | --------------- | ----------------------------------------------------------- |
 | command_scan.ts | body_proofread, gh_filing, security の 3 本                 |
 | gh_filing.ts    | body_proofread                                              |
-| hook_payload.ts | hook すべてと mirror_prose, rust_target, amphetamine_state  |
-| mirror_prose.ts | mirror_prose_guard と .ja/ 一括検査テスト                   |
-| japanese.ts     | body_proofread, mirror_prose, textlint_fix                  |
+| hook_payload.ts | hook すべてと rust_target, amphetamine_state                |
+| japanese.ts     | body_proofread, textlint_fix                                |
 | textlint.ts     | textlint_fix                                                |
 | rust_target.ts  | rust_pre_edit, rust_post_edit                               |
 
