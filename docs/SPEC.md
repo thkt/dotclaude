@@ -10,7 +10,6 @@ The document you want depends on the question. This one answers what happens; th
 | ----------------------------------------- | ------------------------------------------- |
 | Contract (input, output, stop, failure)   | This document                               |
 | Design intent and naming of hooks         | [HOOKS.md](./HOOKS.md)                      |
-| Skills versus Agents                      | [SKILLS_AGENTS.md](./SKILLS_AGENTS.md)      |
 | Role of each external CLI                 | [CLI_TOOLS.md](./CLI_TOOLS.md)              |
 | Term definitions                          | [GLOSSARY.md](./GLOSSARY.md)                |
 
@@ -21,7 +20,7 @@ This repository holds scripts and Markdown, nothing else. Most binaries invoked 
 | Component                                   | Implementation                          | Supplied by                     |
 | ------------------------------------------- | --------------------------------------- | ------------------------------- |
 | Hook scripts                                | `hooks/**/*.ts`, `hooks/**/*.sh`        | This repository                 |
-| Skill / agent definitions                   | `skills/`, `agents/`                    | This repository                 |
+| Agent definitions                           | `agents/`                               | This repository                 |
 | `scout`, `recall`, `sae`, `xr`              | Rust CLIs                               | `brew install thkt/tap/{tool}`  |
 | `ast-grep`                                  | Rust binary                             | `brew install ast-grep`. The CI lint installs the devDependency through `bun install` |
 | `codegraph`                                 | Binary behind a mise shim               | mise                            |
@@ -35,8 +34,6 @@ The directory is the unit of responsibility. The runner column names who reads t
 
 | Directory     | Responsibility                             | Runner               |
 | ------------- | ------------------------------------------ | -------------------- |
-| `rules/`      | Conventions and principles; `paths:` frontmatter decides which files load | Claude itself        |
-| `skills/`     | Procedure and knowledge modules            | Skill tool / model   |
 | `agents/`     | Specialist definitions run in a fork       | Agent tool           |
 | `hooks/`      | Scripts that interrupt a tool call         | Claude Code harness  |
 | `docs/`       | Human-facing design docs     | Humans               |
@@ -109,45 +106,6 @@ fail-close refuses input it cannot judge, advisory always decides allow and retu
 | `rust_target.ts`   | Cargo workspace root resolution and clippy output shaping        |
 | `textlint.ts`      | textlint config resolution and invocation                       |
 
-## Skill contract
-
-### Frontmatter
-
-The frontmatter of `SKILL.md` decides when a skill starts and what it may touch. A tool missing from `allowed-tools` cannot be called even when the body says to call it.
-
-| Key             | Role                                                          | When omitted               |
-| --------------- | ------------------------------------------------------------- | -------------------------- |
-| `name`          | Invocation name. `/name` and the Skill tool argument match it  | Required                   |
-| `description`   | The material for the decision to invoke. The model sees this sentence alone | Required         |
-| `allowed-tools` | The tools permitted during the run                            | Inherits the caller's set  |
-| `model`         | The model the skill runs on                                   | The session model          |
-| `argument-hint` | The argument shape shown to the user                          | No arguments               |
-| `context`       | `fork` runs it in a separate context, leaving this one clean   | This context              |
-| `agent`         | The matching agent name                                       | None                       |
-| `user-invocable`| `false` keeps it out of the slash-command list                | `true`                     |
-
-### Supporting assets
-
-A skill's subdirectories take their role from their name.
-
-| Directory     | Contents                                              |
-| ------------- | ----------------------------------------------------- |
-| `scripts/`    | Deterministic scripts the skill calls through Bash    |
-| `templates/`  | Skeletons for what it produces, such as issue bodies  |
-| `references/` | Supplementary knowledge the body links to             |
-| `tests/`      | Tests binding the skill body and its scripts          |
-
-### Catalog
-
-A skill marked "no" under user-invocable is a knowledge module the model loads from context.
-
-| Skill                              | Model   | User-invocable | Artifact or side effect                             |
-| ---------------------------------- | ------- | -------------- | --------------------------------------------------- |
-| `dr`                               | inherit | yes            | A MADR v4 file under `$DR_HOME/<repo name>/` when `DR_HOME` is set, otherwise under `docs/decisions/` |
-| `outcome`                          | inherit | yes            | `.claude/OUTCOME.md` created or updated             |
-| `use-cli-recall`                   | inherit | no             | Knowledge of how to call recall                     |
-| `use-cli-scout`                    | inherit | no             | Knowledge of how to call scout                      |
-
 ## Agent contract
 
 ### Frontmatter and output
@@ -180,7 +138,7 @@ The only check before a write is `rust_pre_edit.ts`'s clippy, which takes `.rs`.
 | Step          | Command                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------- |
 | Test classification | `bun run check:classification`. Compares the collection globs and the assurance entries in `.feedback-loop.json` with the tests `bun test` collects |
-| Bun tests     | `bun run test`. `package.json`'s `scripts.test` runs the tests under `./tests`, `./agents`, `./hooks`, and `./skills`, 4 in parallel, with a 300-second limit per test |
+| Bun tests     | `bun run test`. `package.json`'s `scripts.test` runs the tests under `./tests`, `./agents`, and `./hooks`, 4 in parallel, with a 300-second limit per test |
 | Shell tests   | `find hooks sandbox -name '*.test.sh'`, one file per bash invocation                          |
 | oxlint        | `bunx oxlint --format=github`                                                                  |
 | biome         | `bunx biome lint --reporter=github`                                                            |
