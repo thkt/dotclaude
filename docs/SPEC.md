@@ -1,6 +1,6 @@
 # SPEC
 
-This document collects the execution contract of every harness component in one place: inputs, outputs, stop conditions, and behavior on failure. It does not repeat design intent. `settings.json` is the source of truth for what is actually registered. The wiring table here copies it, with one exception: a script registered twice, once for `Write` and once for `Edit`, takes a single row.
+This document collects the execution contract of every harness component in one place: inputs, outputs, stop conditions, and behavior on failure. It does not repeat design intent. `settings.json` and the hooks it registers live in [thkt/tack](https://github.com/thkt/tack) as `global/settings.json` and `hooks/`, and this repository tracks neither.
 
 ## Where to look
 
@@ -9,24 +9,21 @@ The document you want depends on the question. This one answers what happens; th
 | Question                                  | Where                                       |
 | ----------------------------------------- | ------------------------------------------- |
 | Contract (input, output, stop, failure)   | This document                               |
-| Design intent and naming of hooks         | [HOOKS.md](./HOOKS.md)                      |
 | Role of each external CLI                 | [CLI_TOOLS.md](./CLI_TOOLS.md)              |
 | Term definitions                          | [GLOSSARY.md](./GLOSSARY.md)                |
 
 ## System boundary
 
-This repository holds scripts and Markdown, nothing else. Most binaries invoked at runtime live outside it, and a hook whose binary is not installed exits without doing anything.
+This repository holds scripts and Markdown, nothing else. Most binaries invoked at runtime live outside it.
 
 | Component                                   | Implementation                          | Supplied by                     |
 | ------------------------------------------- | --------------------------------------- | ------------------------------- |
-| Hook scripts                                | `hooks/**/*.ts`, `hooks/**/*.sh`        | This repository                 |
 | Agent definitions                           | `agents/`                               | This repository                 |
 | `scout`, `recall`, `sae`, `xr`              | Rust CLIs                               | `brew install thkt/tap/{tool}`  |
 | `ast-grep`                                  | Rust binary                             | `brew install ast-grep`. The CI lint installs the devDependency through `bun install` |
 | `codegraph`                                 | Binary behind a mise shim               | mise                            |
 | `textlint`, `oxlint`, `oxfmt`, `biome`      | devDependencies                         | `bun install`                   |
 | `rumdl`                                     | Markdown linter                         | pipx (CI pins the versions)     |
-| Amphetamine                                 | macOS app                               | External app                    |
 
 ## Components and responsibilities
 
@@ -35,76 +32,8 @@ The directory is the unit of responsibility. The runner column names who reads t
 | Directory     | Responsibility                             | Runner               |
 | ------------- | ------------------------------------------ | -------------------- |
 | `agents/`     | Specialist definitions run in a fork       | Agent tool           |
-| `hooks/`      | Scripts that interrupt a tool call         | Claude Code harness  |
 | `docs/`       | Human-facing design docs     | Humans               |
 | `tests/`      | Cross-cutting tests that enforce rules     | `bun test`           |
-
-## Hook contract
-
-### Input and output
-
-A hook reads a JSON payload from stdin and writes JSON, or text destined for additionalContext, to stdout. Every hook exits 0. A non-zero status is a broken hook rather than a designed result, and `checked` in `hooks/_lib/tests/_hook-harness.ts` throws on it, failing the test. Every hook's test goes through that check; the shell hooks are tested through their own scripts, which read the result alone.
-
-A hook that stops a call goes through `hook_payload.deny` and emits the same envelope. `permissionDecision` takes exactly four values: `allow`, `deny`, `ask`, `defer`. Anything else fails schema validation, and the gate then passes the call silently while stopping nothing.
-
-| Output              | Shape                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| Refusal (PreToolUse)| `{"hookSpecificOutput":{"hookEventName","permissionDecision","permissionDecisionReason"}}` |
-| Context injection   | JSON carrying `additionalContext`, or plain text                                      |
-| No action           | Empty output and `exit 0`                                                             |
-
-### Wiring
-
-`settings.json` registers no hook. The table below records the registration each script last carried, which is where wiring one back starts (DR-0123). The rows keep the registration order of that time. Within one matcher the hooks run top to bottom, and a hook whose `if` condition does not hold never starts. Each of the four scripts carrying an `if` condition was registered twice, once for `Write` and once for `Edit`, and the table folds that pair into one row.
-
-| Event             | Matcher            | Implementation                                  | if condition       | timeout |
-| ----------------- | ------------------ | ----------------------------------------------- | ------------------ | ------- |
-| PreToolUse        | `Bash`             | `pre-bash/package_manager_rewrite.ts`           | none               | 15      |
-| PreToolUse        | `Bash`             | `security/npm_install_guard.ts`                 | none               | 60      |
-| PreToolUse        | `Bash`             | `security/rm_to_trash.ts`                       | none               | 15      |
-| PreToolUse        | `Bash`             | `security/git_sandbox_guard.ts`                 | none               | 15      |
-| PreToolUse        | `Bash`             | `pre-bash/body_proofread.ts`                    | none               | 60      |
-| PreToolUse        | `Bash`             | `pre-bash/client_identifier_gate.ts`            | none               | 30      |
-| PreToolUse        | `Write\|Edit`      | `edit/rust_pre_edit.ts`                         | `**/*.rs`          | 60      |
-| PostToolUse       | `Write\|Edit`      | `edit/rust_post_edit.ts`                        | `**/*.rs`          | 30      |
-| PostToolUse       | `Write\|Edit`      | `edit/textlint_fix.ts`                          | `**/*.md`          | 60      |
-| PostToolUse       | `*`                | `integrations/amphetamine_agent_session.ts background` | none         | 15      |
-| UserPromptSubmit  | none               | `integrations/amphetamine_agent_session.ts acquire` | none           | 15      |
-| UserPromptSubmit  | none               | `codegraph prompt-hook`                         | none               | 10      |
-| Stop              | none               | `lifecycle/failure-alert.sh stop`               | none               | 60      |
-| Stop              | none               | `integrations/amphetamine_agent_session.ts release` | none           | 15      |
-| StopFailure       | none               | `lifecycle/failure-alert.sh fail`               | none               | 60      |
-
-### Per-hook decision and failure mode
-
-fail-close refuses input it cannot judge, advisory always decides allow and returns guidance alone, and fail-open keeps the feature working when the hook itself fails.
-
-| Hook                            | Fires on                | Decision                                                          | Failure mode |
-| ------------------------------- | ----------------------- | ----------------------------------------------------------------- | ------------ |
-| `rm_to_trash.ts`                | Bash                    | Denies `rm` / `rmdir` / `unlink` / `shred` plus `find -delete` / `git clean`, and points at `mv ~/.Trash/` | fail-close |
-| `npm_install_guard.ts`          | Bash                    | Denies an install with `ignore-scripts` unset. The ni aliases count the same | fail-close |
-| `git_sandbox_guard.ts`          | Bash                    | Denies a tree-rewriting git call running sandboxed                | fail-close   |
-| `package_manager_rewrite.ts`    | Bash                    | Rewrites a package manager command into its ni equivalent, always deciding allow | advisory |
-| `body_proofread.ts`             | Bash                    | Proofreads a gh filing or commit body and returns it as additionalContext | advisory |
-| `client_identifier_gate.ts`     | Bash                    | Denies a commit in this repository whose staged diff adds a term from the identifier list kept outside it | fail-close |
-| `rust_pre_edit.ts`              | Write / Edit (`*.rs`)   | Injects clippy findings as additionalContext                      | advisory     |
-| `rust_post_edit.ts`             | Write / Edit (`*.rs`)   | Runs `cargo fmt`, then clippy again, and returns the findings     | advisory     |
-| `textlint_fix.ts`               | Write / Edit (`*.md`)   | Auto-fixes a Markdown file that passes the Japanese check         | advisory     |
-| `amphetamine_agent_session.ts`  | UserPromptSubmit / PostToolUse / Stop | Holds the Mac awake through a reference count per session_id | fail-open |
-| `recall_index.ts`               | SessionStart            | Catches recall's cross-session index up in the background. Not wired into SessionStart for now | fail-open    |
-| `failure-alert.sh`              | Stop / StopFailure      | Sounds a turn that ended as anything but `end_turn`. Subagents are out of scope | fail-open |
-| `statusline.sh`                 | `statusLine` key        | Renders the model name and usage. Partial display is accepted. It is registered under the top-level `statusLine` key, not in the `hooks` map | fail-open |
-
-`hooks/_lib/` is where a piece of knowledge lives when more than one hook needs it.
-
-| Module             | Knowledge it owns                                               |
-| ------------------ | --------------------------------------------------------------- |
-| `command_scan.ts`  | Which token on a Bash line sits in command position, after stripping wrappers and assignments |
-| `gh_filing.ts`     | The body-flag spellings of `gh issue create` / `gh pr create`    |
-| `hook_payload.ts`  | Typed payload reads and the deny envelope                        |
-| `japanese.ts`      | Japanese detection and its threshold                             |
-| `rust_target.ts`   | Cargo workspace root resolution and clippy output shaping        |
-| `textlint.ts`      | textlint config resolution and invocation                       |
 
 ## Agent contract
 
@@ -127,10 +56,6 @@ An agent always runs in a fork and carries none of the caller's conversation. On
 
 ## Quality gates
 
-### Local
-
-The only check before a write is `rust_pre_edit.ts`'s clippy, which takes `.rs`. After an edit, `rumdl_check.ts`, `textlint_fix.ts` and `rust_post_edit.ts` run. Not one of the guardrails, gates, assay and formatter binaries does. Linting and type checking for JS and TS run in CI alone.
-
 ### CI
 
 `.github/workflows/test.yml` runs on push to main and on pull requests. It has one job, whose steps run in this order. rumdl is absent from the JS dependencies, so its version is pinned directly.
@@ -138,8 +63,8 @@ The only check before a write is `rust_pre_edit.ts`'s clippy, which takes `.rs`.
 | Step          | Command                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------- |
 | Test classification | `bun run check:classification`. Compares the collection globs and the assurance entries in `.feedback-loop.json` with the tests `bun test` collects |
-| Bun tests     | `bun run test`. `package.json`'s `scripts.test` runs the tests under `./tests`, `./agents`, and `./hooks`, 4 in parallel, with a 300-second limit per test |
-| Shell tests   | `find hooks sandbox -name '*.test.sh'`, one file per bash invocation                          |
+| Bun tests     | `bun run test`. `package.json`'s `scripts.test` runs the tests under `./tests` and `./agents`, 4 in parallel, with a 300-second limit per test |
+| Shell tests   | `find sandbox -name '*.test.sh'`, one file per bash invocation                                |
 | oxlint        | `bunx oxlint --format=github`                                                                  |
 | biome         | `bunx biome lint --reporter=github`                                                            |
 | ast-grep scan | `bunx ast-grep scan`                                                                           |
@@ -171,6 +96,5 @@ Here are the files a new component touches, and the command that confirms the ad
 
 | Adding   | Files to touch                                                          | Confirmation                                |
 | -------- | ----------------------------------------------------------------------- | ------------------------------------------- |
-| A hook   | `hooks/<event>/`, `settings.json`, `hooks/<event>/tests/`               | `bun test --timeout=300000 ./hooks` and `find hooks sandbox -name '*.test.sh'` |
 | An agent | `agents/<category>/<name>.md`                                           | `bun test --timeout=300000 ./agents` |
 | A document | `docs/<NAME>.md`                                                        | `rumdl check .` |

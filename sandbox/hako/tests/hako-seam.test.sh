@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-source "$SCRIPT_DIR/../../../hooks/lifecycle/tests/helpers.sh"
+source "$SCRIPT_DIR/_helpers.sh"
 source "$SCRIPT_DIR/_stubs.sh"
 HAKO="$SCRIPT_DIR/../hako.sh"
 ENTRYPOINT="$SCRIPT_DIR/../entrypoint.sh"

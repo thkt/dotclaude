@@ -19,7 +19,8 @@ MCP Servers: zero calls over the same window.
 
 ### Codebases
 
-- [ ] dotclaude - github.com/thkt/dotclaude (Claude Code config: agents, skills, hooks, rules)
+- [ ] dotclaude - github.com/thkt/dotclaude (Claude Code config: agents and docs)
+- [ ] tack - github.com/thkt/tack (settings.json, the registered hooks, rules, skills)
 - [ ] scout - ~/GitHub/cli/scout (web fetch / search CLI)
 - [ ] recall - ~/GitHub/cli/recall (session search)
 - [ ] shields - ~/GitHub/cli/shields (PreToolUse guard hook; currently unwired in settings.json)

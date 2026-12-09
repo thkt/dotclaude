@@ -71,7 +71,7 @@ test("the scan reaches the files it names", () => {
 
 test("historical originals are excluded while current docs pages remain scanned", () => {
   const files = markdownUnder(join(root, "docs")).map((path) => relative(root, path));
-  assert.ok(files.includes("docs/HOOKS.md"));
+  assert.ok(files.includes("docs/SPEC.md"));
   assert.ok(!files.some((path) => path.startsWith("docs/research/")));
 });
 

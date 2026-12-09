@@ -4,17 +4,11 @@
     "tests/**/*.test.ts",
     "tests/**/*.test.js",
     "agents/**/*.test.ts",
-    "agents/**/*.test.js",
-    "hooks/**/*.test.ts",
-    "hooks/**/*.test.js"
+    "agents/**/*.test.js"
   ],
   "testArgs": ["--timeout", "300000"],
   "mutation": false,
   "assurance": [
-    {"path": "hooks/_lib/tests/bun-runtime.test.ts", "reason": "唯一のテストが、darwin の host に /opt/homebrew/bin/bun があることを確かめる。repo のコードの振る舞いではなく、実行環境の前提を確かめる"},
-    {"path": "hooks/_lib/tests/hooks-toolchain.test.ts", "reason": "2 つのテストが、package.json の test script が ./hooks を含むことと、tsc と oxlint のファイル一覧が git ls-files の hooks/*.ts をすべて含むことを確かめる。repo 全体の道具の設定の整合を確かめる"},
-    {"path": "hooks/_lib/tests/temp-cleanup.test.ts", "reason": "1 つのテストが hooks/ の下のテストファイル全体を 1 回の bun test で直列に走らせ、専用の TMPDIR に項目が残らないことを確かめる。もう 1 つが hooks/ の下の tests にある mkdtemp を呼ぶファイル全体を走査する。repo 全体のテストの後片付けの整合を確かめる"},
-    {"path": "hooks/_lib/tests/shebang-ts.test.ts", "reason": "4 つのテストが、git ls-files -s で hooks/ の追跡ファイル全体を走査し、shebang と実行権限の整合を確かめる。hooks/_lib/tests/fixtures/shebang/ の fixture は shebang-scope.test.ts と共有するが、このファイルでは走査が空振りしないことを示す対照として使うだけで、混在ではない"},
     {"path": "tests/doc-test-names.test.ts", "reason": "README.md と docs/ 直下の Markdown が名前を挙げるテストファイルを、追跡ファイル全体の名前と照合する。文書と tree の整合を確かめる。抽出器のテストは走査が空振りしないことを示す対照である"},
     {"path": "tests/git-repo-scan.test.ts", "reason": "唯一のテストが、追跡ファイル全体を読み、withTempRepo を使わずに git init する .test.ts を探す。repo 全体の決まりの整合を確かめる"},
     {"path": "tests/lint-gate-wiring.test.js", "reason": "biome と oxlint を repo の root から全体にかけて exit 0 を確かめるテストと、.gitignore が追跡中の .js と .ts を Biome から隠さないことを確かめるテストからなる。repo 全体の整合を確かめる"},
@@ -26,19 +20,9 @@
   "ignoredChanges": ["**/*.md", "docs/**"],
   "dependencies": [
     {"inputs": [".gitignore"], "tests": ["tests/research-tracking.test.ts"]},
-    {"inputs": ["settings.json"], "tests": ["tests/ast-grep-wiring.test.ts"]},
     {"inputs": ["biome.json"], "tests": ["tests/biome-cognitive-complexity-discipline.test.js"]},
     {"inputs": [".oxlintrc.json"], "tests": ["tests/oxlint-runtime-discipline.test.js"]},
     {"inputs": [".github/workflows/test.yml", "docs/SPEC.md"], "tests": ["tests/spec-commands.test.ts"]},
-    {"inputs": ["tests/fixtures/tsconfig-scope-fixture.ts"], "tests": ["tests/tsconfig-scope.test.js"]},
-    {"inputs": ["hooks/_lib/tests/fixtures/command-scan-tokens.json"], "tests": ["hooks/_lib/tests/command-scan-tokens.test.ts"]},
-    {"inputs": ["hooks/_lib/tests/fixtures/hook-payloads.json"], "tests": ["hooks/_lib/tests/hook-payload.test.ts"]},
-    {"inputs": ["hooks/_lib/tests/fixtures/harness/**"], "tests": ["hooks/_lib/tests/hook-harness.test.ts"]},
-    {"inputs": ["hooks/_lib/tests/fixtures/shebang/**"], "tests": ["hooks/_lib/tests/shebang-scope.test.ts"]},
-    {"inputs": ["settings.json"], "tests": ["hooks/_lib/tests/settings-hooks.test.ts"]},
-    {"inputs": [".textlintrc.json"], "tests": ["hooks/_lib/tests/textlint.test.ts", "hooks/edit/tests/textlint-fix.test.ts", "hooks/pre-bash/tests/body-proofread-target.test.ts", "hooks/pre-bash/tests/body-proofread-notify.test.ts"]},
-    {"inputs": ["hooks/pre-bash/body_proofread.md"], "tests": ["hooks/pre-bash/tests/body-proofread-notify.test.ts", "hooks/pre-bash/tests/body-proofread-target.test.ts"]},
-    {"inputs": ["hooks/pre-bash/client_identifier_gate.ts", "hooks/_lib/hook_payload.ts"], "tests": ["hooks/pre-bash/tests/client-identifier-gate.test.ts"]},
-    {"inputs": ["hooks/pre-bash/package_manager_rewrite.ts", "hooks/security/npm_install_guard.ts"], "tests": ["hooks/pre-bash/tests/package-manager-rewrite.test.ts"]}
+    {"inputs": ["tests/fixtures/tsconfig-scope-fixture.ts"], "tests": ["tests/tsconfig-scope.test.js"]}
   ]
 }
