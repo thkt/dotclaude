@@ -126,7 +126,7 @@ skills/.trash/
 /rules/
 /skills/
 /settings.json
-/hooks/
+/hooks
 
 # Local state
 BACKLOG.md
