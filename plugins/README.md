@@ -71,4 +71,4 @@ claude plugins marketplace list
 
 - `plugins/` directory is excluded in .gitignore
 - Plugin cache stored in `plugins/cache/`
-- Enable/disable via `enabledPlugins` in settings.json
+- Enable/disable via `enabledPlugins` in settings.json, kept in [thkt/tack](https://github.com/thkt/tack) as `global/settings.json`

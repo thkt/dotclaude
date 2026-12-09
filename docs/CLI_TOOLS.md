@@ -127,7 +127,3 @@ X/Twitter content fetching (tweets, threads, articles, user profiles).
 | x.com / twitter.com URLs      | All other URLs |
 | Thread/replies context needed | N/A            |
 | User profile lookup           | N/A            |
-
-## Related
-
-- [HOOKS.md](./HOOKS.md) - Hook system design (includes quality pipeline)

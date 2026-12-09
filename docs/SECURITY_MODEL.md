@@ -10,14 +10,14 @@ ref: <https://zenn.dev/commander/articles/72a907ce68a8c1>
 
 ## Defense Layers
 
-shields (command guard, file ACL, secrets check) belongs to the same binary family but is not wired into `settings.json`, so it does not count as a layer (see Dormant in [HOOKS](./HOOKS.md)).
+`settings.json` and the hooks it registers live in [thkt/tack](https://github.com/thkt/tack) as `global/settings.json` and `hooks/`. shields (command guard, file ACL, secrets check) is not wired into `settings.json`, so it does not count as a layer.
 
 Important: L1 and L2 tune human intervention points (UX). L3 is the actual security boundary.
 
 | Layer               | Implementation                                        | What It Stops                  | Bypass via Bash |
 | ------------------- | ----------------------------------------------------- | ------------------------------ | --------------- |
 | L1: Deny Rules      | `settings.json` `permissions.deny` (43 rules)         | Per tool_use block             | Yes             |
-| L2: PreToolUse Hook | 3 hooks in `hooks/security/` + 3 in `hooks/pre-bash/` | Dangerous patterns inside Bash | Partial         |
+| L2: PreToolUse Hook | `hooks/rm-to-trash.ts` in thkt/tack                    | Deletion commands inside Bash  | Partial         |
 | L3: Process Sandbox | sandbox-runtime (`settings.json` `sandbox`)           | Filesystem writes and network  | No              |
 
 ### Current L3 Configuration
@@ -37,7 +37,7 @@ Important: L1 and L2 tune human intervention points (UX). L3 is the actual secur
 | `excludedCommands` run outside the sandbox | scout reaches the network directly           | Keep the list at two commands; review any addition as an exfil path       |
 | `enableWeakerNetworkIsolation` is true     | Opens an exfiltration path through trustd    | Required for `gh` TLS verification; without it build fails at issue fetch |
 | External transmission via allowed tools    | Data exfiltration possible via scout, gh api | Indistinguishable from legitimate use, handle operationally               |
-| npm/pnpm install postinstall               | Arbitrary code execution                     | `npm_install_guard.ts` blocks installs without ignore-scripts             |
+| npm/pnpm install postinstall               | Arbitrary code execution                     | No hook blocks it. `~/.npmrc` sets `ignore-scripts=true`                  |
 
 ## Team Guidelines
 
@@ -45,7 +45,7 @@ Important: L1 and L2 tune human intervention points (UX). L3 is the actual secur
 | --------------------------------------------- | -------------------------------------------------------------------------------------- |
 | deny ≠ safe                                   | Adding deny rules alone does not equal a complete security response                    |
 | Allowing Bash = OS capability delegation      | Once Bash is allowed, deny rules can be bypassed. L3 imposes the actual limit          |
-| hook = probabilistic defense                  | `hooks/security/` is pattern matching. It cannot cover unknown paths                   |
+| hook = probabilistic defense                  | `rm-to-trash.ts` is pattern matching. It cannot cover unknown paths                    |
 | bypassPermissions = isolated environment only | Do not use in production or development environments                                   |
 | Keep secrets outside the environment          | `.env` and credentials are covered by `permissions.deny` Read rules and sandbox reads  |
 | Leaving the sandbox is an explicit call       | `dangerouslyDisableSandbox` and `excludedCommands` drop L3. State the reason each time |

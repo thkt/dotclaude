@@ -2,10 +2,10 @@
   "name": "dotclaude",
   "version": "0.0.0",
   "private": true,
-  "description": "Claude Code harness config: hooks, skills, agents, rules.",
+  "description": "Claude Code harness config: agents, sandbox, and docs.",
   "type": "module",
   "scripts": {
-    "test": "bun test --parallel=4 --timeout=300000 ./tests ./agents ./hooks",
+    "test": "bun test --parallel=4 --timeout=300000 ./tests ./agents",
     "check": "bun run lint && bun run check:classification && bun run test",
     "lint": "tsc && oxlint && biome lint && ast-grep scan && ast-grep test --skip-snapshot-tests",
     "check:affected": "bun scripts/feedback-loop/runtime.mjs affected",

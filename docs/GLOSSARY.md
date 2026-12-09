@@ -28,7 +28,3 @@ so the record is scoped as a Decision Record rather than an Architecture-only on
   table inside it
 
 Location: `$DR_HOME/<repo name>/NNNN-title.md` when `DR_HOME` is set, otherwise `docs/decisions/NNNN-title.md`
-
-## Related
-
-- [HOOKS](./HOOKS.md) - Hook pipeline

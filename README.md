@@ -11,8 +11,8 @@ This repository contains personal configurations for Claude AI, including:
 - Six quality pipeline binaries, none of them wired
   command
 
-The rules and skills (`/scoping`, `/implement`, `/sweep`, and others) live in
-[thkt/tack](https://github.com/thkt/tack).
+The rules and skills (`/scoping`, `/implement`, `/sweep`, and others), `settings.json`, and the hooks it registers live in
+[thkt/tack](https://github.com/thkt/tack) (`global/settings.json`, `hooks/`).
 
 ## 📁 Structure
 
@@ -22,7 +22,6 @@ The rules and skills (`/scoping`, `/implement`, `/sweep`, and others) live in
 ├── agents/               # Specialized AI agents (1 agent)
 │   └── critics/          # Design proposal challenger (critic-design)
 ├── docs/                  # Design docs & guides
-├── hooks/                 # Pre/Post tool-use hooks
 └── output-styles/         # Output style definitions
 ```
 
@@ -104,8 +103,7 @@ On macOS with the sandbox enabled, running `gh` inside the sandbox requires `san
 ### Hook Tools (Recommended)
 
 `settings.json` wires not one binary in this family, so none of them runs
-automatically (DR-0121, DR-0122). The TypeScript hooks under `hooks/` are not
-wired either (DR-0123). CI and `launch.ts` in `thkt/tack` carry the quality enforcement.
+automatically (DR-0121, DR-0122). CI and `launch.ts` in `thkt/tack` carry the quality enforcement.
 Installing them is optional, and the table below
 records what each one carried.
 
@@ -164,7 +162,7 @@ The `/scoping` → `/implement` flow for features and bug fixes lives in [thkt/t
 
 ### Core Documentation
 
-- [SPEC](./docs/SPEC.md) - Execution contract of hooks, skills, and agents
+- [SPEC](./docs/SPEC.md) - Execution contract of agents, tests, and CI
 
 ## 🤝 Contributing
 

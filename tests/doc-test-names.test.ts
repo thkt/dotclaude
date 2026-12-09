@@ -24,11 +24,10 @@ test("the extractor takes phase-handoff.test.js and rust-edit.test.ts out of a l
   assert.deepEqual(testFileNamesIn("`tests/` binds conventions in code, run with `node --test`"), []);
 });
 
-test("every test file named by README.md and the Markdown directly under docs/ is the basename of a tracked file, and the scan reaches docs/SPEC.md and docs/HOOKS.md", () => {
+test("every test file named by README.md and the Markdown directly under docs/ is the basename of a tracked file, and the scan reaches docs/SPEC.md", () => {
   const files = trackedFiles(REPO_ROOT);
   const docs = files.filter((path) => SCANNED_DOC.test(path));
   assert.ok(docs.includes("docs/SPEC.md"));
-  assert.ok(docs.includes("docs/HOOKS.md"));
 
   const trackedBasenames = new Set(files.map((path) => basename(path)));
   const missing = docs.flatMap((doc) =>
