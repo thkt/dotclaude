@@ -2,7 +2,7 @@
   "name": "dotclaude",
   "version": "0.0.0",
   "private": true,
-  "description": "Claude Code harness config: agents, mods, sandbox, and docs.",
+  "description": "Claude Code harness config: agents, sandbox, and docs.",
   "type": "module",
   "scripts": {
     "test": "bun test --parallel=4 --timeout=300000 ./tests ./agents",
