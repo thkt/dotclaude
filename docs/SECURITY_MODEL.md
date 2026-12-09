@@ -17,7 +17,7 @@ Important: L1 and L2 tune human intervention points (UX). L3 is the actual secur
 | Layer               | Implementation                                        | What It Stops                  | Bypass via Bash |
 | ------------------- | ----------------------------------------------------- | ------------------------------ | --------------- |
 | L1: Deny Rules      | `settings.json` `permissions.deny` (43 rules)         | Per tool_use block             | Yes             |
-| L2: PreToolUse Hook | `hooks/security/rm_to_trash.ts` in thkt/tack          | Deletion commands inside Bash  | Partial         |
+| L2: PreToolUse Hook | `hooks/rm-to-trash.ts` in thkt/tack                    | Deletion commands inside Bash  | Partial         |
 | L3: Process Sandbox | sandbox-runtime (`settings.json` `sandbox`)           | Filesystem writes and network  | No              |
 
 ### Current L3 Configuration
@@ -45,7 +45,7 @@ Important: L1 and L2 tune human intervention points (UX). L3 is the actual secur
 | --------------------------------------------- | -------------------------------------------------------------------------------------- |
 | deny ≠ safe                                   | Adding deny rules alone does not equal a complete security response                    |
 | Allowing Bash = OS capability delegation      | Once Bash is allowed, deny rules can be bypassed. L3 imposes the actual limit          |
-| hook = probabilistic defense                  | `rm_to_trash.ts` is pattern matching. It cannot cover unknown paths                    |
+| hook = probabilistic defense                  | `rm-to-trash.ts` is pattern matching. It cannot cover unknown paths                    |
 | bypassPermissions = isolated environment only | Do not use in production or development environments                                   |
 | Keep secrets outside the environment          | `.env` and credentials are covered by `permissions.deny` Read rules and sandbox reads  |
 | Leaving the sandbox is an explicit call       | `dangerouslyDisableSandbox` and `excludedCommands` drop L3. State the reason each time |
